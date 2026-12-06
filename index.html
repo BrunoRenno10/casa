@@ -181,7 +181,7 @@ a{color:var(--mut)}
     <div class="row" style="margin-top:6px"><select id="aTipo"><option value="aporte">Aporte</option><option value="retirada">Retirada</option></select><input id="aValor" inputmode="decimal" placeholder="Valor (R$)"></div>
     <input id="aData" type="date" style="margin-top:6px">
     <button id="aOk" style="width:100%;margin-top:8px">Anotar</button>
-    <div id="aMsg" class="mut" style="margin-top:6px"></div>
+    <div id="apMsg" class="mut" style="margin-top:6px"></div>
     <details style="margin-top:8px"><summary style="cursor:pointer;font-weight:600;font-size:14px;color:var(--mut);list-style:none">Histórico de aportes ▾</summary><div id="aHist" style="margin-top:6px"></div></details>
   </div>
   <div class="card"><h2>Objetivos</h2><div id="obLista"></div></div>
@@ -266,7 +266,16 @@ a{color:var(--mut)}
     <button id="aSair" class="sec" style="width:100%;margin-top:8px">Trocar link ou senha</button>
     <div id="aMsg" class="mut" style="margin-top:8px"></div>
   </div>
-  <p class="mut" style="text-align:center">Casa · versão 1</p>
+  <div class="card">
+    <h2>Saúde da planilha e backup</h2>
+    <button id="vOk" style="width:100%">Verificar a planilha</button>
+    <div id="vRes" style="margin-top:8px"></div>
+    <button id="vPad" class="sec hide" style="width:100%;margin-top:8px">Padronizar lançamentos</button>
+    <button id="vBkp" class="sec" style="width:100%;margin-top:8px">Fazer backup agora</button>
+    <div id="vMsg" class="mut" style="margin-top:8px"></div>
+    <p class="mut" style="margin:8px 0 0">O backup salva uma cópia da planilha na pasta "Backups - Financeiro da Casa" do seu Google Drive. Há também um automático toda semana (guarda as 8 últimas).</p>
+  </div>
+  <p class="mut" style="text-align:center">Casa · versão 2</p>
 </section>
 
 <div id="edit" class="modal hide">
@@ -830,7 +839,7 @@ function renderReserva() {
     const dir = document.createElement('div'); dir.style.textAlign = 'right';
     const v = document.createElement('b'); v.textContent = brl(a.valor);
     const bt = document.createElement('button'); bt.className = 'x'; bt.textContent = '×';
-    bt.onclick = async () => { if (!confirm('Apagar este lançamento de ' + brlReal(a.valor) + '?')) return; const r = await api('apagarAporte', { linha: a.linha, valor: a.valor }); $('aMsg').textContent = r.ok ? r.msg : (r.rede ? 'Precisa de internet.' : r.erro); if (r.ok) carregar(); };
+    bt.onclick = async () => { if (!confirm('Apagar este lançamento de ' + brlReal(a.valor) + '?')) return; const r = await api('apagarAporte', { linha: a.linha, valor: a.valor }); $('apMsg').textContent = r.ok ? r.msg : (r.rede ? 'Precisa de internet.' : r.erro); if (r.ok) carregar(); };
     dir.append(v, bt); it.append(esq, dir); H.appendChild(it);
   });
   // objetivos
@@ -872,13 +881,13 @@ function renderReserva() {
 }
 $('aOk').onclick = async () => {
   const valor = num($('aValor').value);
-  if (!(valor > 0)) { $('aMsg').textContent = 'Informe um valor maior que zero.'; return; }
-  $('aOk').disabled = true; $('aMsg').textContent = 'Anotando…';
+  if (!(valor > 0)) { $('apMsg').textContent = 'Informe um valor maior que zero.'; return; }
+  $('aOk').disabled = true; $('apMsg').textContent = 'Anotando…';
   const r = await api('lancarAporte', { id: uid(), destino: $('aDest').value, tipo: $('aTipo').value, valor: valor, data: $('aData').value || hojeISO(), quem: S.quem });
   $('aOk').disabled = false;
-  if (r.rede) { $('aMsg').textContent = 'Precisa de internet. Tente de novo quando voltar a conexão.'; return; }
+  if (r.rede) { $('apMsg').textContent = 'Precisa de internet. Tente de novo quando voltar a conexão.'; return; }
   if (r.senha) { mostrarSetup('Senha incorreta. Tente de novo.'); return; }
-  $('aMsg').textContent = r.ok ? (S.oculto ? 'Anotado.' : r.msg) : (r.erro || 'Não consegui anotar.');
+  $('apMsg').textContent = r.ok ? (S.oculto ? 'Anotado.' : r.msg) : (r.erro || 'Não consegui anotar.');
   if (r.ok) { $('aValor').value = ''; carregar(); }
 };
 let editandoObj = null;
@@ -906,6 +915,34 @@ $('cfOk').onclick = async () => {
   const r = await api('salvarReservaCfg', { meses: num($('cfMeses').value), percentual: num($('cfPct').value), saldoInicial: num($('cfIni').value), despesaRef: num($('cfRef').value) });
   if (r.rede) { $('cfMsg').textContent = 'Precisa de internet.'; return; }
   $('cfMsg').textContent = r.ok ? r.msg : r.erro; if (r.ok) carregar();
+};
+
+/* ---------- saúde da planilha e backup ---------- */
+$('vOk').onclick = async () => {
+  $('vMsg').textContent = 'Verificando…'; $('vRes').textContent = ''; $('vPad').classList.add('hide');
+  const r = await api('verificar');
+  if (r.rede) { $('vMsg').textContent = 'Precisa de internet.'; return; }
+  if (!r.ok) { $('vMsg').textContent = r.erro || 'Não consegui verificar.'; return; }
+  $('vMsg').textContent = r.erros ? r.erros + ' problema(s) e ' + r.avisos + ' aviso(s).' : r.avisos ? 'Nenhum problema, ' + r.avisos + ' aviso(s).' : 'Tudo certo ✅';
+  const box = $('vRes'); box.textContent = '';
+  r.itens.forEach(i => {
+    const d = document.createElement('div'); d.className = 'ins ' + (i.nivel === 'erro' ? 'w' : i.nivel === 'aviso' ? 'a' : '');
+    d.innerHTML = '<span>' + (i.nivel === 'erro' ? '❌' : i.nivel === 'aviso' ? '⚠️' : '✅') + '</span><div><b>' + esc(i.titulo) + '</b>' + esc(i.detalhe) + '</div>';
+    box.appendChild(d);
+  });
+  if (r.itens.some(i => i.acao === 'padronizar')) $('vPad').classList.remove('hide');
+};
+$('vPad').onclick = async () => {
+  if (!confirm('Padronizar maiúsculas, acentos e formas de pagamento de todos os lançamentos? É seguro, mas faça um backup antes se preferir.')) return;
+  $('vMsg').textContent = 'Padronizando…';
+  const r = await api('padronizar');
+  $('vMsg').textContent = r.ok ? r.msg : (r.rede ? 'Precisa de internet.' : r.erro); if (r.ok) carregar();
+};
+$('vBkp').onclick = async () => {
+  $('vBkp').disabled = true; $('vMsg').textContent = 'Fazendo backup…';
+  const r = await api('backupAgora');
+  $('vBkp').disabled = false;
+  $('vMsg').textContent = r.ok ? r.msg : (r.rede ? 'Precisa de internet.' : r.erro);
 };
 
 /* ---------- resumo: reserva ---------- */
