@@ -315,7 +315,8 @@ function renderLancar() {
     const meta = d.metas.total;
     mm.innerHTML = '<h2>Variável de ' + esc(MESES[Number(d.mes.slice(5)) - 1]) + '</h2><div class="big">' + brl(d.variavel) +
       (meta > 0 ? ' <span class="mut" style="font-weight:400">de ' + brl0(meta) + '</span>' : '') + '</div>' +
-      (meta > 0 ? barraMeta(d.variavel, meta) : '<div class="mut">Defina sua meta na aba Metas.</div>');
+      (meta > 0 ? barraMeta(d.variavel, meta) : '<div class="mut">Defina sua meta na aba Metas.</div>') +
+      '<div class="mut" style="margin-top:4px">Fixos ' + brl(d.fixo) + ' · <b>Total do mês ' + brl(d.fixo + d.variavel) + '</b></div>';
   } else mm.innerHTML = '<h2>Variável do mês</h2><div class="mut">—</div>';
 
   const ult = (d && d.ultimos) || LS.g('cache_ult', []) || [];
@@ -433,9 +434,10 @@ function renderResumo() {
   const d = S.dados; const box = $('resumo');
   if (!d || d.mes !== mes) { box.innerHTML = '<div class="card mut">' + (navigator.onLine ? 'Carregando…' : 'Sem dados guardados deste mês.') + '</div>'; return; }
   const m = d.metas, meta = m.total || 0;
-  let h = '<div class="card"><h2>Gastos variáveis</h2><div class="big">' + brl(d.variavel) + (meta > 0 ? ' <span class="mut" style="font-weight:400">de ' + brl0(meta) + '</span>' : '') + '</div>' +
+  let h = '<div class="card"><h2>Total do mês</h2><div class="big">' + brl(d.fixo + d.variavel) + '</div><div class="mut">Fixos ' + brl(d.fixo) + ' · Variáveis ' + brl(d.variavel) + '</div></div>';
+  h += '<div class="card"><h2>Gastos variáveis</h2><div class="big">' + brl(d.variavel) + (meta > 0 ? ' <span class="mut" style="font-weight:400">de ' + brl0(meta) + '</span>' : '') + '</div>' +
     (meta > 0 ? barraMeta(d.variavel, meta) : '') +
-    '<div class="mut">Total do mês (fixos + variáveis): ' + brl(d.fixo + d.variavel) + '</div></div>';
+    '</div>';
   const fixos = Object.keys(d.cats).filter(n => d.cats[n].t === 'Fixo').map(n => ({ n: n, v: d.cats[n].v })).sort((a, b) => b.v - a.v);
   h += '<div class="card"><h2>Gastos fixos</h2><div class="big">' + brl(d.fixo) + '</div>';
   if (fixos.length) fixos.forEach(f => { h += '<div class="lin"><span>' + esc(f.n) + '</span><b>' + brl(f.v) + '</b></div>'; });
