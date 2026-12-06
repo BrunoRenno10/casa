@@ -170,8 +170,8 @@ a{color:var(--mut)}
     <label for="ePag">Pagamento</label>
     <select id="ePag"><option>Crédito</option><option>Débito</option><option>Pix</option><option>Dinheiro</option><option>Não informado</option></select>
     <label for="eQuem">Quem lançou</label><input id="eQuem" autocomplete="off">
-    <div class="row" style="margin-top:14px"><button class="sec" id="eCancel" style="flex:1;padding:12px">Cancelar</button><button id="eSalvar" style="flex:1">Salvar</button></div>
-    <div id="eMsg" class="mut" style="margin-top:8px;min-height:18px"></div>
+    <div id="eMsg" style="margin-top:12px;min-height:20px;font-size:15px"></div>
+    <div class="row" style="margin-top:8px"><button class="sec" id="eCancel" style="flex:1;padding:12px">Cancelar</button><button id="eSalvar" style="flex:1">Salvar</button></div>
   </div>
 </div>
 
@@ -366,6 +366,7 @@ function renderLancar() {
 
 /* ---------- editar lançamento ---------- */
 let editando = null;
+function edMsg(t, erro) { const m = $('eMsg'); m.textContent = t; m.style.color = erro ? 'var(--warn)' : 'var(--mut)'; if (erro) m.scrollIntoView({ block: 'nearest' }); }
 function abrirEditor(x) {
   editando = x;
   const cats = ((S.dados && S.dados.categorias) || []).slice();
@@ -375,22 +376,22 @@ function abrirEditor(x) {
   sel.value = x.categoria;
   $('eData').value = x.data; $('eDesc').value = x.descricao; $('eValor').value = String(x.valor).replace('.', ',');
   $('ePag').value = ['Crédito', 'Débito', 'Pix', 'Dinheiro', 'Não informado'].indexOf(x.pagamento) >= 0 ? x.pagamento : 'Não informado';
-  $('eQuem').value = x.quem || S.quem || ''; $('eMsg').textContent = '';
+  $('eQuem').value = x.quem || S.quem || ''; edMsg('');
   $('edit').classList.remove('hide');
 }
 $('eCancel').onclick = () => $('edit').classList.add('hide');
 $('edit').onclick = e => { if (e.target === $('edit')) $('edit').classList.add('hide'); };
 $('eSalvar').onclick = async () => {
   const valor = num($('eValor').value);
-  if (!(valor > 0)) { $('eMsg').textContent = 'Informe um valor maior que zero.'; return; }
-  if (!$('eData').value) { $('eMsg').textContent = 'Informe a data.'; return; }
-  $('eMsg').textContent = 'Salvando…'; $('eSalvar').disabled = true;
+  if (!(valor > 0)) { edMsg('Informe um valor maior que zero.', true); return; }
+  if (!$('eData').value) { edMsg('Informe a data.', true); return; }
+  edMsg('Salvando…'); $('eSalvar').disabled = true;
   const r = await api('editar', { linha: editando.linha, valorAntigo: editando.valor, data: $('eData').value, categoria: $('eCat').value,
     descricao: $('eDesc').value, valor: valor, pagamento: $('ePag').value, quem: $('eQuem').value });
   $('eSalvar').disabled = false;
-  if (r.rede) { $('eMsg').textContent = 'Editar precisa de internet.'; return; }
+  if (r.rede) { edMsg('Editar precisa de internet. Confira a conexão e tente de novo.', true); return; }
   if (r.senha) { $('edit').classList.add('hide'); mostrarSetup('Senha incorreta. Tente de novo.'); return; }
-  if (!r.ok) { $('eMsg').textContent = r.erro || 'Não consegui salvar.'; return; }
+  if (!r.ok) { edMsg(r.erro || 'Não consegui salvar.', true); return; }
   $('edit').classList.add('hide'); aviso(r.msg || 'Lançamento atualizado.', 'ok'); carregar();
 };
 
@@ -530,7 +531,12 @@ function mudaMes(n) {
 }
 
 /* ---------- metas ---------- */
-const num = s => { const n = Number(String(s).replace(/\./g, '').replace(',', '.')); return isNaN(n) ? 0 : n; };
+const num = s => {
+  let t = String(s).replace(/[^\d.,-]/g, '');
+  if (t.indexOf(',') >= 0) t = t.replace(/\./g, '').replace(',', '.');
+  else if (/^\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, '');
+  const n = Number(t); return isNaN(n) ? 0 : n;
+};
 function renderMetas() {
   const d = S.dados; if (!d) { $('mLista').innerHTML = '<span class="mut">Carregando…</span>'; return; }
   $('mTotal').value = String(d.metas.total || 0).replace('.', ',');
