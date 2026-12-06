@@ -110,6 +110,15 @@ a{color:var(--mut)}
     <div id="pend" class="pend hide"></div>
   </div>
   <div class="card" id="miniMeta"></div>
+  <div class="card" id="recBox">
+    <h2 id="recTit">Receitas do mês</h2>
+    <div id="recLista"></div>
+    <div style="margin-top:10px;font-weight:600;font-size:14px">＋ Nova receita</div>
+    <input id="rDesc" placeholder="Descrição (ex.: Salário)" autocomplete="off" maxlength="60" style="margin-top:6px">
+    <div class="row" style="margin-top:6px"><input id="rValor" inputmode="decimal" placeholder="Valor (R$)"><input id="rData" type="date"></div>
+    <button id="rOk" style="width:100%;margin-top:8px">Lançar receita</button>
+    <div id="rMsg" class="mut" style="margin-top:6px"></div>
+  </div>
   <div class="card">
     <h2>Últimos lançamentos</h2>
     <div id="lista"><span class="mut">Carregando…</span></div>
@@ -361,9 +370,11 @@ function renderLancar() {
     mm.innerHTML = '<h2>Variável de ' + esc(MESES[Number(d.mes.slice(5)) - 1]) + '</h2><div class="big">' + brl(d.variavel) +
       (meta > 0 ? ' <span class="mut" style="font-weight:400">de ' + brl0(meta) + '</span>' : '') + '</div>' +
       (meta > 0 ? barraMeta(d.variavel, meta) : '<div class="mut">Defina sua meta na aba Metas.</div>') +
-      '<div class="mut" style="margin-top:4px">Fixos ' + brl(d.fixo) + ' · <b>Total do mês ' + brl(d.fixo + d.variavel) + '</b></div>';
+      '<div class="mut" style="margin-top:4px">Fixos ' + brl(d.fixo) + ' · <b>Total do mês ' + brl(d.fixo + d.variavel) + '</b></div>' +
+      (d.rec && d.rec.total > 0 ? '<div class="mut" style="margin-top:4px">Receitas ' + brl(d.rec.total) + ' · <b>Sobra ' + brl(d.rec.total - d.fixo - d.variavel) + '</b></div>' : '');
   } else mm.innerHTML = '<h2>Variável do mês</h2><div class="mut">—</div>';
 
+  renderReceitas();
   const ult = (d && d.ultimos) || LS.g('cache_ult', []) || [];
   const L = $('lista'); L.textContent = '';
   if (!ult.length) { L.innerHTML = '<span class="mut">Nada lançado ainda.</span>'; return; }
@@ -450,6 +461,73 @@ function insights(d) {
   return L.slice(0, 6);
 }
 
+/* ---------- receitas ---------- */
+function renderReceitas() {
+  const d = S.dados, box = $('recLista'); if (!box) return;
+  if (!$('rData').value) $('rData').value = hojeISO();
+  box.textContent = '';
+  if (!d || d.mes !== hojeISO().slice(0, 7) || !d.rec) { $('recTit').textContent = 'Receitas do mês'; box.innerHTML = '<span class="mut">—</span>'; return; }
+  $('recTit').innerHTML = 'Receitas de ' + esc(MESES[Number(d.mes.slice(5)) - 1]) + ' · <b style="color:var(--tx)">' + brl(d.rec.total) + '</b>';
+  if (!d.rec.lista.length) { box.innerHTML = '<span class="mut">Nenhuma receita lançada neste mês ainda.</span>'; return; }
+  d.rec.lista.forEach(x => {
+    const it = document.createElement('div'); it.className = 'item';
+    const esq = document.createElement('div');
+    const t = document.createElement('b'); t.textContent = x.descricao;
+    const sp = document.createElement('span'); sp.className = 'mut'; sp.textContent = fmtData(x.data) + (x.quem ? ' · ' + x.quem : '');
+    esq.append(t, sp); esq.onclick = () => editarReceita(x);
+    const dir = document.createElement('div'); dir.style.textAlign = 'right';
+    const v = document.createElement('b'); v.textContent = brl(x.valor);
+    const ed = document.createElement('button'); ed.className = 'ed'; ed.textContent = '✏️'; ed.setAttribute('aria-label', 'Editar'); ed.onclick = () => editarReceita(x);
+    const bt = document.createElement('button'); bt.className = 'x'; bt.textContent = '×'; bt.setAttribute('aria-label', 'Apagar');
+    bt.onclick = async () => {
+      if (!confirm('Apagar a receita "' + x.descricao + '" de ' + brlReal(x.valor) + '?')) return;
+      const r = await api('apagarReceita', { linha: x.linha, valor: x.valor });
+      if (r.rede) { $('rMsg').textContent = 'Apagar precisa de internet.'; return; }
+      $('rMsg').textContent = r.ok ? r.msg : r.erro; carregar();
+    };
+    dir.append(v, ed, bt); it.append(esq, dir); box.appendChild(it);
+  });
+}
+async function editarReceita(x) {
+  const desc = prompt('Descrição da receita:', x.descricao); if (desc === null) return;
+  const val = prompt('Valor (R$):', String(x.valor).replace('.', ',')); if (val === null) return;
+  const valor = num(val);
+  if (!(valor > 0)) { $('rMsg').textContent = 'Informe um valor maior que zero.'; return; }
+  const r = await api('editarReceita', { linha: x.linha, valorAntigo: x.valor, data: x.data, descricao: desc, valor: valor });
+  if (r.rede) { $('rMsg').textContent = 'Editar precisa de internet.'; return; }
+  $('rMsg').textContent = r.ok ? r.msg : r.erro; if (r.ok) carregar();
+}
+$('rOk').onclick = async () => {
+  const desc = $('rDesc').value.trim(), valor = num($('rValor').value), data = $('rData').value || hojeISO();
+  if (!desc) { $('rMsg').textContent = 'Informe a descrição (ex.: Salário).'; return; }
+  if (!(valor > 0)) { $('rMsg').textContent = 'Informe um valor maior que zero.'; return; }
+  $('rOk').disabled = true; $('rMsg').textContent = 'Lançando…';
+  const r = await api('lancarReceita', { id: uid(), descricao: desc, valor: valor, data: data, quem: S.quem });
+  $('rOk').disabled = false;
+  if (r.rede) { $('rMsg').textContent = 'Receitas precisam de internet. Tente de novo quando voltar a conexão.'; return; }
+  if (r.senha) { mostrarSetup('Senha incorreta. Tente de novo.'); return; }
+  $('rMsg').textContent = r.ok ? (S.oculto ? 'Receita anotada.' : r.msg) : (r.erro || 'Não consegui lançar.');
+  if (r.ok) { $('rDesc').value = ''; $('rValor').value = ''; $('rData').value = hojeISO(); carregar(); }
+};
+
+/* ---------- saldo do mês ---------- */
+function cardSaldo(d) {
+  const r = d.rec || { total: 0, ant: 0 }, gastos = d.fixo + d.variavel;
+  let h = '<div class="card"><h2>Saldo do mês</h2>';
+  if (!(r.total > 0)) return h + '<div class="mut">Nenhuma receita lançada neste mês. Lance o salário na aba Lançar para ver quanto sobra.</div></div>';
+  const sobra = r.total - gastos, taxa = Math.round(sobra / r.total * 100);
+  h += '<div class="big" style="color:' + (sobra < 0 ? 'var(--warn)' : 'var(--ac)') + '">' + (sobra < 0 ? '−' : '') + brl(Math.abs(sobra)) + '</div>';
+  h += '<div class="mut">' + (sobra < 0 ? 'Gastou mais do que entrou' : 'Sobra até agora') + ' · poupança de ' + taxa + '% da renda</div>';
+  h += '<div class="lin" style="margin-top:8px"><span>Receitas</span><b>' + brl(r.total) + '</b></div><div class="lin"><span>Gastos (fixos + variáveis)</span><b>' + brl(gastos) + '</b></div>';
+  if (d.atual && d.dia >= 3) {
+    const proj = r.total - (d.fixo + d.variavel / d.dia * d.diasMes);
+    h += '<div class="ins' + (proj < 0 ? ' w' : '') + '" style="margin-top:10px"><span>' + (proj < 0 ? '⚠️' : '💡') + '</span><div><b>Previsão para o fim do mês</b>No ritmo atual, ' +
+      (proj < 0 ? 'faltam ~' + brl0(-proj) + ' para fechar o mês.' : 'devem sobrar ~' + brl0(proj) + ' (' + Math.round(proj / r.total * 100) + '% da renda).') + '</div></div>';
+  }
+  if (r.ant > 0 && r.total !== r.ant && !d.atual) h += '<div class="mut" style="margin-top:6px">Mês anterior: ' + brl0(r.ant) + ' de receitas.</div>';
+  return h + '</div>';
+}
+
 /* ---------- gráficos ---------- */
 function cum(a, ate) { let s = 0; return a.slice(0, ate).map(v => (s += v)); }
 
@@ -496,14 +574,15 @@ function divisao(obj, titulo) {
 
 function evolucao(meses) {
   const ok = meses.filter(m => m.f + m.v > 0); if (ok.length < 2) return '';
-  const max = Math.max.apply(null, ok.map(m => m.f + m.v)), W = 330, bw = Math.min(34, (W - 20) / ok.length - 10);
+  const max = Math.max.apply(null, ok.map(m => Math.max(m.f + m.v, m.r || 0))), W = 330, bw = Math.min(34, (W - 20) / ok.length - 10);
   let s = '<div class="card"><h2>Evolução mensal</h2><svg viewBox="0 0 ' + W + ' 140" width="100%" role="img" aria-label="Gastos por mês">';
   ok.forEach((m, i) => {
     const x = 10 + i * ((W - 20) / ok.length) + 5, hv = 100 * m.v / max, hf = 100 * m.f / max;
     s += '<rect x="' + x + '" y="' + (110 - hf - hv) + '" width="' + bw + '" height="' + hv + '" fill="var(--c2)" rx="3"/><rect x="' + x + '" y="' + (110 - hf) + '" width="' + bw + '" height="' + hf + '" fill="var(--c1)" rx="3"/>';
+    if (m.r > 0) s += '<rect x="' + (x - 3) + '" y="' + (110 - 100 * m.r / max - 1.5) + '" width="' + (bw + 6) + '" height="3" fill="var(--tx)" rx="1.5"/>';
     s += '<text x="' + x + '" y="126">' + MES3[Number(m.m.slice(5)) - 1] + '</text>';
   });
-  return s + '</svg><div class="leg"><span style="--c:var(--c1)">Fixo</span><span style="--c:var(--c2)">Variável</span></div></div>';
+  return s + '</svg><div class="leg"><span style="--c:var(--c1)">Fixo</span><span style="--c:var(--c2)">Variável</span><span style="--c:var(--tx)">Receita</span></div></div>';
 }
 
 function renderResumo() {
@@ -513,7 +592,8 @@ function renderResumo() {
   const d = S.dados; const box = $('resumo');
   if (!d || d.mes !== mes) { box.innerHTML = '<div class="card mut">' + (navigator.onLine ? 'Carregando…' : 'Sem dados guardados deste mês.') + '</div>'; return; }
   const m = d.metas, meta = m.total || 0;
-  let h = '<div class="card"><h2>Total do mês</h2><div class="big">' + brl(d.fixo + d.variavel) + '</div><div class="mut">Fixos ' + brl(d.fixo) + ' · Variáveis ' + brl(d.variavel) + '</div></div>';
+  let h = cardSaldo(d);
+  h += '<div class="card"><h2>Total do mês</h2><div class="big">' + brl(d.fixo + d.variavel) + '</div><div class="mut">Fixos ' + brl(d.fixo) + ' · Variáveis ' + brl(d.variavel) + '</div></div>';
   h += '<div class="card"><h2>Gastos variáveis</h2><div class="big">' + brl(d.variavel) + (meta > 0 ? ' <span class="mut" style="font-weight:400">de ' + brl0(meta) + '</span>' : '') + '</div>' +
     (meta > 0 ? barraMeta(d.variavel, meta) : '') +
     '</div>';
