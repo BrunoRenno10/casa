@@ -135,6 +135,19 @@ a{color:var(--mut)}
     <button id="mSalvar" style="width:100%;margin-top:6px">Salvar metas</button>
     <div id="mMsg" class="mut" style="margin-top:8px"></div>
   </div>
+  <div class="card">
+    <h2>Nova categoria</h2>
+    <input id="nNome" placeholder="Nome (ex.: Pets)" autocomplete="off" style="margin-bottom:8px" maxlength="40">
+    <select id="nTipo" style="width:100%;margin-bottom:8px;font:inherit;color:inherit;background:var(--bg);border:1px solid var(--bd);border-radius:10px;padding:12px">
+      <option value="Variável">Variável (gasto que muda todo mês)</option>
+      <option value="Fixo">Fixo (valor parecido todo mês)</option>
+    </select>
+    <input id="nPal" placeholder="Palavras para voz, separadas por vírgula (opcional)" autocomplete="off" style="margin-bottom:8px">
+    <div id="nMetaBox"><input id="nMeta" inputmode="decimal" placeholder="Meta mensal em R$ (opcional)" style="margin-bottom:8px"></div>
+    <button id="nCriar" style="width:100%">Criar categoria</button>
+    <div id="nMsg" class="mut" style="margin-top:8px"></div>
+    <div class="mut" style="margin-top:6px">Ex.: palavras "ração, veterinário, pet shop" fazem o Jarbas entender "80 de ração" como Pets. Para renomear ou apagar uma categoria, use a planilha.</div>
+  </div>
   <p class="mut">As metas valem para os dois e são guardadas na planilha. Os valores iniciais são só um ponto de partida: ajuste ao longo dos meses.</p>
 </section>
 
@@ -553,6 +566,20 @@ function somaMetas() {
   const s = Array.from(document.querySelectorAll('#mLista input')).reduce((a, i) => a + num(i.value), 0), t = num($('mTotal').value);
   $('mSoma').textContent = 'Soma das categorias: ' + brl0(s) + (t > 0 ? (s > t ? ' (acima do total em ' + brl0(s - t) + ')' : ' (' + brl0(t - s) + ' de folga)') : '');
 }
+$('nTipo').onchange = () => { $('nMetaBox').classList.toggle('hide', $('nTipo').value !== 'Variável'); };
+$('nCriar').onclick = async () => {
+  const nome = $('nNome').value.trim();
+  if (nome.length < 2) { $('nMsg').textContent = 'Digite o nome da categoria.'; return; }
+  const b = $('nCriar'); b.disabled = true; $('nMsg').textContent = 'Criando…';
+  const tipo = $('nTipo').value;
+  const r = await api('criarCategoria', { nome: nome, tipo: tipo, palavras: $('nPal').value, meta: tipo === 'Variável' ? num($('nMeta').value) : 0 });
+  b.disabled = false;
+  if (r.rede) { $('nMsg').textContent = 'Precisa de internet para criar categorias.'; return; }
+  if (!r.ok) { $('nMsg').textContent = r.erro || 'Não consegui criar.'; return; }
+  $('nMsg').textContent = r.msg || 'Categoria criada.';
+  $('nNome').value = ''; $('nPal').value = ''; $('nMeta').value = '';
+  await carregar(); if (S.aba === 'metas') renderMetas();
+};
 $('mSalvar').onclick = async () => {
   const cats = {}; document.querySelectorAll('#mLista input').forEach(i => { cats[i.dataset.cat] = num(i.value); });
   $('mMsg').textContent = 'Salvando…';
