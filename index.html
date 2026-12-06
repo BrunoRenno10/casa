@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Casa</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Casa">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#0f6b5c">
+<style>
+:root{--bg:#f6f5f2;--card:#fff;--tx:#1d1d1b;--mut:#6b6a66;--bd:#e3e1db;--ac:#0f6b5c;--acx:#fff;--warn:#b3261e;--warnbg:#fbe9e7;--ambbg:#fbf0dc;--amb:#8a5a00;--okbg:#e4f2ee;--track:#ebe9e3;--c1:#0f6b5c;--c2:#c27a1a;--c3:#3b6fb6;--c4:#8a5ba8;--c5:#c4577a;--c6:#9a9890}
+:root[data-theme="dark"]{--bg:#141413;--card:#1f1f1d;--tx:#f1efe9;--mut:#a3a199;--bd:#34332f;--ac:#4fc3ad;--acx:#0b2a24;--warn:#f2958e;--warnbg:#3a2321;--ambbg:#3a3019;--amb:#e8c373;--okbg:#17302b;--track:#33322e;--c1:#4fc3ad;--c2:#e0a54a;--c3:#7fa8e6;--c4:#c39ae0;--c5:#e58aa9;--c6:#8d8b84}
+@media (prefers-color-scheme:dark){:root:not([data-theme]){--bg:#141413;--card:#1f1f1d;--tx:#f1efe9;--mut:#a3a199;--bd:#34332f;--ac:#4fc3ad;--acx:#0b2a24;--warn:#f2958e;--warnbg:#3a2321;--ambbg:#3a3019;--amb:#e8c373;--okbg:#17302b;--track:#33322e;--c1:#4fc3ad;--c2:#e0a54a;--c3:#7fa8e6;--c4:#c39ae0;--c5:#e58aa9;--c6:#8d8b84}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0}
+body{background:var(--bg);color:var(--tx);font:16px/1.4 -apple-system,system-ui,sans-serif;padding:calc(10px + env(safe-area-inset-top)) 16px calc(88px + env(safe-area-inset-bottom))}
+header{display:flex;justify-content:space-between;align-items:center;margin:4px 0 12px}
+header h1{font-size:22px;margin:0}
+header .who{font-size:13px;color:var(--mut)}
+#gear{background:transparent;border:0;font-size:22px;padding:4px 8px;color:var(--tx)}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:14px;margin-bottom:12px}
+h2{font-size:13px;margin:0 0 8px;color:var(--mut);font-weight:600}
+.big{font-size:28px;font-weight:700;line-height:1.2}
+.mut{color:var(--mut);font-size:13px}
+input,select{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--bd);border-radius:10px;padding:12px;width:100%}
+button{font:inherit;border:0;border-radius:10px;padding:12px 14px;background:var(--ac);color:var(--acx);font-weight:600}
+button:disabled{opacity:.5}
+button.sec{background:transparent;color:var(--tx);border:1px solid var(--bd);font-weight:500;padding:7px 11px;font-size:14px}
+.row{display:flex;gap:8px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+#msg{min-height:20px;margin-top:10px;font-size:15px}
+#msg.erro{color:var(--warn)} #msg.ok{color:var(--ac)}
+.bar{height:10px;border-radius:6px;background:var(--track);overflow:hidden;margin:6px 0 2px}
+.bar i{display:block;height:100%;background:var(--ac)} .bar i.over{background:var(--warn)} .bar i.att{background:var(--c2)}
+.m{padding:9px 0;border-top:1px solid var(--bd)} .m:first-of-type{border-top:0}
+.m .r{display:flex;justify-content:space-between;gap:8px}
+.tag{font-size:12px;font-weight:700;white-space:nowrap} .tag.w{color:var(--warn)} .tag.ok{color:var(--ac)} .tag.a{color:var(--amb)}
+.ins{display:flex;gap:10px;padding:10px;border-radius:10px;margin-bottom:8px;font-size:14px;background:var(--okbg)}
+.ins.w{background:var(--warnbg)} .ins.a{background:var(--ambbg)} .ins b{display:block}
+.leg{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:13px;margin-top:6px}
+.leg span:before{content:"";display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:5px;background:var(--c)}
+svg text{fill:var(--mut);font-size:10px;font-family:inherit}
+.item{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-top:1px solid var(--bd)} .item:first-of-type{border-top:0}
+.item b{display:block;font-weight:600;overflow-wrap:anywhere}
+.item>div:last-child{white-space:nowrap}
+.x{background:transparent;color:var(--mut);padding:2px 10px;font-size:22px;line-height:1}
+.pend{background:var(--ambbg);color:var(--amb);border-radius:10px;padding:8px 10px;margin-top:10px;font-size:14px}
+.pend div{display:flex;justify-content:space-between;align-items:center}
+#status{font-size:12px;padding:3px 9px;border-radius:12px;background:var(--ambbg);color:var(--amb);display:none}
+nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--bd);display:flex;padding:6px 8px calc(6px + env(safe-area-inset-bottom))}
+nav button{flex:1;background:transparent;color:var(--mut);font-size:12px;font-weight:500;padding:6px 0;border-radius:8px}
+nav button span{display:block;font-size:20px}
+nav button.on{color:var(--ac);font-weight:700}
+.seg{display:flex;gap:6px} .seg button{flex:1} .seg button.sel{background:var(--ac);color:var(--acx)}
+.mes{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;font-weight:600}
+.mes button{padding:6px 14px}
+.metaRow{display:flex;align-items:center;gap:10px;margin-bottom:8px} .metaRow label{flex:1;font-size:15px} .metaRow input{width:120px;text-align:right}
+.hide{display:none}
+a{color:var(--mut)}
+.tip{background:var(--okbg);border-radius:10px;padding:10px;font-size:14px;margin-bottom:12px}
+</style>
+</head>
+<body>
+
+<section id="v-setup" class="hide">
+  <div class="card">
+    <h1 style="margin:0 0 6px">Bem-vindo à Casa</h1>
+    <p class="mut">Só na primeira vez. O link e a senha ficam apenas neste celular.</p>
+    <input id="sUrl" placeholder="Link do Apps Script (termina em /exec)" autocomplete="off" autocapitalize="off" style="margin-bottom:8px">
+    <input id="sNome" placeholder="Seu nome (igual ao do atalho Jarbas)" autocomplete="off" style="margin-bottom:8px">
+    <input id="sSenha" type="password" placeholder="Senha do Jarbas" autocomplete="off" style="margin-bottom:10px">
+    <button id="sOk" style="width:100%">Entrar</button>
+    <div id="sMsg" class="mut" style="margin-top:8px"></div>
+  </div>
+</section>
+
+<div id="app" class="hide">
+<header>
+  <div><h1>Casa</h1><span class="who" id="who"></span></div>
+  <div><span id="status"></span><button id="gear" aria-label="Ajustes">⚙️</button></div>
+</header>
+<div id="tip" class="tip hide">Para instalar: toque em <b>Compartilhar</b> (quadrado com seta) e depois em <b>Adicionar à Tela de Início</b>. <a href="#" id="tipx">Fechar</a></div>
+
+<!-- LANÇAR -->
+<section id="v-lancar">
+  <div class="card">
+    <div class="row">
+      <input id="frase" placeholder="Ex.: 50 de combustível no crédito" autocomplete="off" enterkeyhint="send">
+      <button id="mic" class="sec" aria-label="Falar">🎤</button>
+    </div>
+    <div class="chips">
+      <button class="sec" data-add="no crédito">Crédito</button>
+      <button class="sec" data-add="no débito">Débito</button>
+      <button class="sec" data-add="no pix">Pix</button>
+      <button class="sec" data-add="em dinheiro">Dinheiro</button>
+      <button class="sec" data-add="ontem">Ontem</button>
+    </div>
+    <button id="enviar" style="width:100%;margin-top:10px">Anotar</button>
+    <div id="msg"></div>
+    <div id="pend" class="pend hide"></div>
+  </div>
+  <div class="card" id="miniMeta"></div>
+  <div class="card">
+    <h2>Últimos lançamentos</h2>
+    <div id="lista"><span class="mut">Carregando…</span></div>
+  </div>
+</section>
+
+<!-- RESUMO -->
+<section id="v-resumo" class="hide">
+  <div class="mes"><button class="sec" id="mAnt">‹</button><span id="mTit"></span><button class="sec" id="mProx">›</button></div>
+  <div id="resumo"><div class="card mut">Carregando…</div></div>
+</section>
+
+<!-- METAS -->
+<section id="v-metas" class="hide">
+  <div class="card">
+    <h2>Meta de gastos variáveis por mês</h2>
+    <div class="metaRow"><label><b>Total do mês</b></label><input id="mTotal" inputmode="decimal"></div>
+    <div class="mut" id="mSoma"></div>
+  </div>
+  <div class="card">
+    <h2>Meta por categoria</h2>
+    <div id="mLista"></div>
+    <button id="mSalvar" style="width:100%;margin-top:6px">Salvar metas</button>
+    <div id="mMsg" class="mut" style="margin-top:8px"></div>
+  </div>
+  <p class="mut">As metas valem para os dois e são guardadas na planilha. Os valores iniciais são só um ponto de partida: ajuste ao longo dos meses.</p>
+</section>
+
+<!-- AJUSTES -->
+<section id="v-ajustes" class="hide">
+  <div class="card">
+    <h2>Aparência</h2>
+    <div class="seg" id="temas">
+      <button class="sec" data-tema="auto">Automático</button>
+      <button class="sec" data-tema="light">Claro</button>
+      <button class="sec" data-tema="dark">Escuro</button>
+    </div>
+    <p class="mut" style="margin:8px 0 0">Automático segue o modo do seu iPhone.</p>
+  </div>
+  <div class="card">
+    <h2>Sua conta neste celular</h2>
+    <input id="aNome" placeholder="Seu nome" style="margin-bottom:8px">
+    <button id="aSalvar" style="width:100%">Salvar nome</button>
+    <button id="aSync" class="sec" style="width:100%;margin-top:8px">Sincronizar agora</button>
+    <button id="aSair" class="sec" style="width:100%;margin-top:8px">Trocar link ou senha</button>
+    <div id="aMsg" class="mut" style="margin-top:8px"></div>
+  </div>
+  <p class="mut" style="text-align:center">Casa · versão 1</p>
+</section>
+
+<nav>
+  <button data-aba="lancar" class="on"><span>✏️</span>Lançar</button>
+  <button data-aba="resumo"><span>📊</span>Resumo</button>
+  <button data-aba="metas"><span>🎯</span>Metas</button>
+</nav>
+</div>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const LS = {
+  g(k, d = null) { try { const v = localStorage.getItem('casa_' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
+  s(k, v) { try { localStorage.setItem('casa_' + k, JSON.stringify(v)); } catch (e) {} },
+  d(k) { try { localStorage.removeItem('casa_' + k); } catch (e) {} }
+};
+const S = { url: LS.g('url'), token: LS.g('tk'), quem: LS.g('quem'), tema: LS.g('tema', 'auto'),
+            fila: LS.g('fila', []), mes: null, dados: null, aba: 'lancar' };
+
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const brl = v => Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+const brl0 = v => Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 });
+const p2 = n => ('0' + n).slice(-2);
+const hojeISO = () => { const d = new Date(); return d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()); };
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+const MESES = ['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+const MES3 = ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
+const nomeMes = k => MESES[Number(k.slice(5, 7)) - 1] + ' de ' + k.slice(0, 4);
+const fmtData = iso => iso.slice(8, 10) + '/' + iso.slice(5, 7);
+
+/* ---------- tema ---------- */
+function aplicaTema() {
+  const r = document.documentElement;
+  if (S.tema === 'light' || S.tema === 'dark') r.setAttribute('data-theme', S.tema); else r.removeAttribute('data-theme');
+  document.querySelectorAll('#temas button').forEach(b => b.classList.toggle('sel', b.dataset.tema === S.tema));
+}
+
+/* ---------- API ---------- */
+async function api(acao, extra) {
+  try {
+    const r = await fetch(S.url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(Object.assign({ token: S.token, acao: acao }, extra || {})) });
+    const j = await r.json();
+    if (j && j.erro === 'Senha incorreta.') j.senha = true;
+    return j;
+  } catch (e) {
+    return (e instanceof TypeError || !navigator.onLine) ? { ok: false, rede: true } : { ok: false, erro: 'Resposta inesperada do servidor.' };
+  }
+}
+
+/* ---------- navegação ---------- */
+function ir(aba) {
+  S.aba = aba;
+  ['lancar', 'resumo', 'metas', 'ajustes'].forEach(a => $('v-' + a).classList.toggle('hide', a !== aba));
+  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.aba === aba));
+  window.scrollTo(0, 0);
+  if (aba === 'resumo') renderResumo();
+  if (aba === 'metas') renderMetas();
+  if (aba === 'ajustes') { $('aNome').value = S.quem || ''; aplicaTema(); }
+}
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => ir(b.dataset.aba));
+$('gear').onclick = () => ir('ajustes');
+
+function setStatus() {
+  const el = $('status'); const off = !navigator.onLine;
+  const n = S.fila.length;
+  el.style.display = (off || n) ? 'inline-block' : 'none';
+  el.textContent = off ? 'Offline' + (n ? ' · ' + n + ' pendente' + (n > 1 ? 's' : '') : '') : (n ? n + ' pendente' + (n > 1 ? 's' : '') : '');
+}
+
+/* ---------- carregar dados ---------- */
+async function carregar() {
+  const mes = S.mes || hojeISO().slice(0, 7);
+  const r = await api('listar', { mes: mes });
+  if (r.senha) { mostrarSetup('Senha incorreta. Tente de novo.'); return; }
+  if (r.ok) { S.dados = r.dados; LS.s('cache_' + mes, r.dados); LS.s('cache_ult', r.dados.ultimos); }
+  else { const c = LS.g('cache_' + mes); if (c) S.dados = c; }
+  renderTudo();
+}
+function renderTudo() { renderLancar(); if (S.aba === 'resumo') renderResumo(); if (S.aba === 'metas') renderMetas(); setStatus(); }
+
+/* ---------- lançar ---------- */
+function aviso(t, tipo) { const m = $('msg'); m.textContent = t || ''; m.className = tipo || ''; }
+
+function renderPend() {
+  const el = $('pend');
+  if (!S.fila.length) { el.classList.add('hide'); el.textContent = ''; setStatus(); return; }
+  el.classList.remove('hide'); el.textContent = '';
+  S.fila.forEach(it => {
+    const d = document.createElement('div');
+    const s = document.createElement('span'); s.textContent = '⏳ ' + it.frase;
+    const x = document.createElement('button'); x.className = 'x'; x.textContent = '×'; x.setAttribute('aria-label', 'Descartar');
+    x.onclick = () => { S.fila = S.fila.filter(f => f.id !== it.id); LS.s('fila', S.fila); renderPend(); };
+    d.append(s, x); el.appendChild(d);
+  });
+  setStatus();
+}
+
+let enviando = false;
+async function flush() {
+  if (enviando || !S.fila.length) return [];
+  enviando = true; const msgs = [];
+  try {
+    while (S.fila.length) {
+      const it = S.fila[0];
+      const r = await api('lancar', { id: it.id, frase: it.frase, hoje: it.hoje, quem: it.quem });
+      if (r.rede) break;
+      if (r.senha) { mostrarSetup('Senha incorreta. Tente de novo.'); break; }
+      if (r.ok || r.definitivo) { S.fila.shift(); LS.s('fila', S.fila); msgs.push({ it: it, r: r }); }
+      else { msgs.push({ it: it, r: r }); break; }
+    }
+  } finally { enviando = false; }
+  renderPend();
+  msgs.filter(x => !x.r.ok).forEach(x => aviso('"' + x.it.frase + '": ' + x.r.erro, 'erro'));
+  return msgs;
+}
+
+async function anotar(texto) {
+  texto = (texto || '').trim(); if (!texto) return;
+  const it = { id: uid(), frase: texto, hoje: hojeISO(), quem: S.quem };
+  S.fila.push(it); LS.s('fila', S.fila);
+  $('frase').value = ''; aviso('Anotando…'); renderPend();
+  const msgs = await flush();
+  const m = msgs.find(x => x.it.id === it.id);
+  if (m) aviso(m.r.ok ? (m.r.msg || 'Anotado.') : m.r.erro, m.r.ok ? 'ok' : 'erro');
+  else aviso('Sem internet: guardei aqui e envio quando voltar. ⏳', 'ok');
+  if (msgs.some(x => x.r.ok)) carregar();
+}
+
+$('enviar').onclick = () => anotar($('frase').value);
+$('frase').addEventListener('keydown', e => { if (e.key === 'Enter') anotar($('frase').value); });
+document.querySelectorAll('[data-add]').forEach(b => b.onclick = () => {
+  const f = $('frase'); f.value = (f.value.trim() + ' ' + b.dataset.add).trim(); f.focus();
+});
+
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+$('mic').onclick = () => {
+  if (!SR) { aviso('Microfone da página indisponível. Toque no campo e use o 🎤 do teclado.', 'erro'); return; }
+  const r = new SR(); r.lang = 'pt-BR'; r.interimResults = false;
+  $('mic').style.background = 'var(--warn)';
+  r.onresult = e => anotar(e.results[0][0].transcript);
+  r.onerror = () => aviso('Microfone bloqueado. Toque no campo e use o 🎤 do teclado.', 'erro');
+  r.onend = () => { $('mic').style.background = ''; };
+  try { r.start(); } catch (e) { aviso('Não consegui abrir o microfone.', 'erro'); }
+};
+
+function barraMeta(gasto, meta) {
+  const pct = meta > 0 ? gasto / meta * 100 : 0;
+  const cls = pct > 100 ? 'over' : pct >= 80 ? 'att' : '';
+  return '<div class="bar"><i class="' + cls + '" style="width:' + Math.min(100, pct) + '%"></i></div>';
+}
+
+function renderLancar() {
+  const d = S.dados;
+  const mm = $('miniMeta');
+  if (d && d.mes === hojeISO().slice(0, 7)) {
+    const meta = d.metas.total;
+    mm.innerHTML = '<h2>Variável de ' + esc(MESES[Number(d.mes.slice(5)) - 1]) + '</h2><div class="big">' + brl(d.variavel) +
+      (meta > 0 ? ' <span class="mut" style="font-weight:400">de ' + brl0(meta) + '</span>' : '') + '</div>' +
+      (meta > 0 ? barraMeta(d.variavel, meta) : '<div class="mut">Defina sua meta na aba Metas.</div>');
+  } else mm.innerHTML = '<h2>Variável do mês</h2><div class="mut">—</div>';
+
+  const ult = (d && d.ultimos) || LS.g('cache_ult', []) || [];
+  const L = $('lista'); L.textContent = '';
+  if (!ult.length) { L.innerHTML = '<span class="mut">Nada lançado ainda.</span>'; return; }
+  ult.slice(0, 15).forEach(x => {
+    const it = document.createElement('div'); it.className = 'item';
+    const esq = document.createElement('div');
+    const t = document.createElement('b'); t.textContent = x.descricao;
+    const s = document.createElement('span'); s.className = 'mut';
+    s.textContent = fmtData(x.data) + ' · ' + x.categoria + ' · ' + x.pagamento + (x.quem ? ' · ' + x.quem : '');
+    esq.append(t, s);
+    const dir = document.createElement('div'); dir.style.textAlign = 'right';
+    const v = document.createElement('b'); v.textContent = brl(x.valor);
+    const bt = document.createElement('button'); bt.className = 'x'; bt.textContent = '×'; bt.setAttribute('aria-label', 'Apagar');
+    bt.onclick = async () => {
+      if (!confirm('Apagar "' + x.descricao + '" de ' + brl(x.valor) + '?')) return;
+      const r = await api('apagar', { linha: x.linha, valor: x.valor });
+      if (r.rede) { aviso('Apagar precisa de internet.', 'erro'); return; }
+      aviso(r.ok ? r.msg : r.erro, r.ok ? 'ok' : 'erro'); carregar();
+    };
+    dir.append(v, bt); it.append(esq, dir); L.appendChild(it);
+  });
+}
+
+/* ---------- insights ---------- */
+function insights(d) {
+  const L = [], m = d.metas || { total: 0, cats: {} };
+  if (d.atual && d.dia >= 3 && m.total > 0) {
+    const proj = d.variavel / d.dia * d.diasMes, rest = d.diasMes - d.dia;
+    if (proj > m.total * 1.02) {
+      const perm = rest > 0 ? Math.max(0, (m.total - d.variavel) / rest) : 0;
+      L.push({ t: 'w', ic: '📈', h: 'Ritmo acima da meta', x: 'No ritmo atual, o variável fecha em ~' + brl0(proj) + ', ' + brl0(proj - m.total) + ' acima da meta de ' + brl0(m.total) + '. ' +
+        (d.variavel < m.total ? 'Para ficar na meta, o gasto diário precisa cair para ' + brl0(perm) + '.' : 'A meta do mês já foi ultrapassada.') });
+    } else L.push({ t: 'ok', ic: '✅', h: 'Dentro da meta', x: 'No ritmo atual, o variável fecha em ~' + brl0(proj) + ' (meta ' + brl0(m.total) + ').' });
+  }
+  Object.keys(d.cats).forEach(n => {
+    const c = d.cats[n]; if (c.t !== 'Variável') return;
+    const meta = m.cats[n] || 0, ant = d.ant[n] || 0;
+    const p = ant > 0 ? Math.round((c.v / ant - 1) * 100) : null;
+    const comp = p === null ? '' : (p >= 0 ? ' Está ' + p + '% acima' : ' Está ' + Math.abs(p) + '% abaixo') + ' do mesmo período do mês anterior.';
+    if (meta > 0 && c.v > meta) L.push({ t: 'w', ic: '⚠️', h: n + ' passou da meta', x: brl0(c.v) + ' de ' + brl0(meta) + ' (' + Math.round(c.v / meta * 100) + '%).' + comp });
+    else if (meta > 0 && c.v >= meta * 0.8) L.push({ t: 'a', ic: '🟡', h: n + ' chegando na meta', x: brl0(c.v) + ' de ' + brl0(meta) + ' (' + Math.round(c.v / meta * 100) + '%).' + comp });
+    else if (p !== null && p >= 20 && c.v - ant >= 50) L.push({ t: 'a', ic: '📈', h: n + ' subiu ' + p + '%', x: brl0(c.v) + ' contra ' + brl0(ant) + ' no mesmo período do mês anterior.' });
+    else if (p !== null && p <= -10 && ant - c.v >= 30) L.push({ t: 'ok', ic: '✅', h: n + ' em economia', x: p + '%: ' + brl0(c.v) + ' contra ' + brl0(ant) + ' no mesmo período do mês anterior.' });
+  });
+  const o = d.cats['Outros variáveis'];
+  if (o && d.variavel > 0 && o.v / d.variavel > 0.1) L.push({ t: 'a', ic: '🔎', h: 'Muito em "Outros variáveis"', x: Math.round(o.v / d.variavel * 100) + '% do variável. Vale revisar a categoria desses lançamentos.' });
+  if (m.total <= 0) L.push({ t: 'a', ic: '🎯', h: 'Defina suas metas', x: 'Com metas, os alertas ficam muito mais úteis. Toque em Metas.' });
+  const ord = { w: 0, a: 1, ok: 2 };
+  L.sort((a, b) => ord[a.t] - ord[b.t]);
+  return L.slice(0, 6);
+}
+
+/* ---------- gráficos ---------- */
+function cum(a, ate) { let s = 0; return a.slice(0, ate).map(v => (s += v)); }
+
+function graficoLinha(d) {
+  const W = 330, H = 150, x0 = 34, x1 = 322, y0 = 12, y1 = 128;
+  const real = cum(d.diario, d.dia), ant = cum(d.diarioAnt, d.diarioAnt.length);
+  const meta = d.metas.total || 0;
+  const proj = (d.atual && d.dia >= 3) ? d.variavel / d.dia * d.diasMes : null;
+  const max = Math.max(meta * 1.1, proj || 0, real[real.length - 1] || 0, ant[ant.length - 1] || 0, 100);
+  const X = i => x0 + (x1 - x0) * (i / (d.diasMes - 1 || 1)), Y = v => y1 - (y1 - y0) * (v / max);
+  const pts = arr => arr.map((v, i) => X(i).toFixed(1) + ',' + Y(v).toFixed(1)).join(' ');
+  let s = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" role="img" aria-label="Gasto variável acumulado no mês">';
+  [0, .5, 1].forEach(f => { const v = max * f; s += '<line x1="' + x0 + '" x2="' + x1 + '" y1="' + Y(v) + '" y2="' + Y(v) + '" stroke="var(--bd)"/><text x="2" y="' + (Y(v) + 3) + '">' + (v >= 1000 ? (v / 1000).toFixed(1).replace('.0', '') + ' mil' : Math.round(v)) + '</text>'; });
+  if (ant.length > 1) s += '<polyline fill="none" stroke="var(--c6)" stroke-width="1.5" opacity=".8" points="' + pts(ant.slice(0, d.diasMes)) + '"/>';
+  if (meta > 0) s += '<line x1="' + x0 + '" x2="' + x1 + '" y1="' + Y(meta) + '" y2="' + Y(meta) + '" stroke="var(--c2)" stroke-width="1.5" stroke-dasharray="5 4"/><text x="' + (x1 - 72) + '" y="' + (Y(meta) - 4) + '">meta ' + esc(brl0(meta)) + '</text>';
+  if (proj !== null && d.dia < d.diasMes) s += '<polyline fill="none" stroke="var(--c1)" stroke-width="2" stroke-dasharray="2 4" points="' + X(d.dia - 1).toFixed(1) + ',' + Y(d.variavel).toFixed(1) + ' ' + X(d.diasMes - 1).toFixed(1) + ',' + Y(proj).toFixed(1) + '"/>';
+  if (real.length) s += '<polyline fill="none" stroke="var(--c1)" stroke-width="2.5" stroke-linejoin="round" points="' + pts(real) + '"/><circle cx="' + X(real.length - 1).toFixed(1) + '" cy="' + Y(real[real.length - 1]).toFixed(1) + '" r="4" fill="var(--c1)"/>';
+  [1, Math.round(d.diasMes / 2), d.diasMes].forEach(n => { s += '<text x="' + (X(n - 1) - 4) + '" y="146">' + n + '</text>'; });
+  return s + '</svg><div class="leg"><span style="--c:var(--c1)">Este mês</span>' + (meta > 0 ? '<span style="--c:var(--c2)">Meta</span>' : '') + (ant.length > 1 ? '<span style="--c:var(--c6)">Mês anterior</span>' : '') + (proj !== null && d.dia < d.diasMes ? '<span style="--c:var(--c1)">Projeção (pontilhado)</span>' : '') + '</div>';
+}
+
+function rosca(itens) {
+  const tot = itens.reduce((a, i) => a + i.v, 0); if (tot <= 0) return '<div class="mut">Sem gastos variáveis ainda.</div>';
+  const cores = ['--c1', '--c2', '--c3', '--c4', '--c5', '--c6'];
+  const top = itens.slice(0, 5), resto = itens.slice(5).reduce((a, i) => a + i.v, 0);
+  if (resto > 0) top.push({ n: 'Outras', v: resto });
+  let off = 0, s = '<div style="display:flex;align-items:center;gap:16px"><svg viewBox="0 0 42 42" width="130" height="130" role="img" aria-label="Gastos variáveis por categoria"><g fill="none" stroke-width="7" transform="rotate(-90 21 21)">';
+  top.forEach((i, k) => { const p = i.v / tot * 100; s += '<circle cx="21" cy="21" r="15.9155" stroke="var(' + cores[k] + ')" stroke-dasharray="' + p.toFixed(2) + ' ' + (100 - p).toFixed(2) + '" stroke-dashoffset="' + (-off).toFixed(2) + '"/>'; off += p; });
+  s += '</g></svg><div class="leg" style="flex-direction:column;margin:0">';
+  top.forEach((i, k) => { s += '<span style="--c:var(' + cores[k] + ')">' + esc(i.n) + ' ' + Math.round(i.v / tot * 100) + '%</span>'; });
+  return s + '</div></div>';
+}
+
+function divisao(obj, titulo) {
+  const k = Object.keys(obj).sort((a, b) => obj[b] - obj[a]), tot = k.reduce((a, n) => a + obj[n], 0);
+  if (tot <= 0) return '';
+  const cores = ['--c1', '--c2', '--c3', '--c4', '--c5', '--c6'];
+  let s = '<div class="card"><h2>' + titulo + '</h2><div style="display:flex;height:14px;border-radius:7px;overflow:hidden">';
+  k.forEach((n, i) => { s += '<div style="width:' + (obj[n] / tot * 100) + '%;background:var(' + cores[i % 6] + ')"></div>'; });
+  s += '</div><div class="leg">';
+  k.forEach((n, i) => { s += '<span style="--c:var(' + cores[i % 6] + ')">' + esc(n) + ' ' + brl0(obj[n]) + ' (' + Math.round(obj[n] / tot * 100) + '%)</span>'; });
+  return s + '</div></div>';
+}
+
+function evolucao(meses) {
+  const ok = meses.filter(m => m.f + m.v > 0); if (ok.length < 2) return '';
+  const max = Math.max.apply(null, ok.map(m => m.f + m.v)), W = 330, bw = Math.min(34, (W - 20) / ok.length - 10);
+  let s = '<div class="card"><h2>Evolução mensal</h2><svg viewBox="0 0 ' + W + ' 140" width="100%" role="img" aria-label="Gastos por mês">';
+  ok.forEach((m, i) => {
+    const x = 10 + i * ((W - 20) / ok.length) + 5, hv = 100 * m.v / max, hf = 100 * m.f / max;
+    s += '<rect x="' + x + '" y="' + (110 - hf - hv) + '" width="' + bw + '" height="' + hv + '" fill="var(--c2)" rx="3"/><rect x="' + x + '" y="' + (110 - hf) + '" width="' + bw + '" height="' + hf + '" fill="var(--c1)" rx="3"/>';
+    s += '<text x="' + x + '" y="126">' + MES3[Number(m.m.slice(5)) - 1] + '</text>';
+  });
+  return s + '</svg><div class="leg"><span style="--c:var(--c1)">Fixo</span><span style="--c:var(--c2)">Variável</span></div></div>';
+}
+
+function renderResumo() {
+  const mes = S.mes || hojeISO().slice(0, 7);
+  $('mTit').textContent = nomeMes(mes);
+  $('mProx').disabled = mes >= hojeISO().slice(0, 7);
+  const d = S.dados; const box = $('resumo');
+  if (!d || d.mes !== mes) { box.innerHTML = '<div class="card mut">' + (navigator.onLine ? 'Carregando…' : 'Sem dados guardados deste mês.') + '</div>'; return; }
+  const m = d.metas, meta = m.total || 0;
+  let h = '<div class="card"><h2>Gastos variáveis</h2><div class="big">' + brl(d.variavel) + (meta > 0 ? ' <span class="mut" style="font-weight:400">de ' + brl0(meta) + '</span>' : '') + '</div>' +
+    (meta > 0 ? barraMeta(d.variavel, meta) : '') +
+    '<div class="mut">Fixos: ' + brl(d.fixo) + ' · Total: ' + brl(d.fixo + d.variavel) + '</div></div>';
+  h += '<div class="card"><h2>Insights</h2>';
+  const ins = insights(d);
+  if (!ins.length) h += '<div class="mut">Sem alertas por enquanto. Quanto mais lançamentos, mais úteis ficam.</div>';
+  ins.forEach(i => { h += '<div class="ins ' + (i.t === 'ok' ? '' : i.t) + '"><span>' + i.ic + '</span><div><b>' + esc(i.h) + '</b>' + esc(i.x) + '</div></div>'; });
+  h += '</div>';
+  h += '<div class="card"><h2>Acumulado do mês (variável)</h2>' + graficoLinha(d) + '</div>';
+  const vars = Object.keys(d.cats).filter(n => d.cats[n].t === 'Variável').map(n => ({ n: n, v: d.cats[n].v })).sort((a, b) => b.v - a.v);
+  const semGasto = d.categoriasVar.filter(n => !(d.cats[n] && d.cats[n].v > 0)).length;
+  const comMeta = d.categoriasVar.filter(n => d.cats[n] && d.cats[n].v > 0)
+    .map(n => ({ n: n, v: d.cats[n] ? d.cats[n].v : 0, meta: m.cats[n] || 0 })).sort((a, b) => (b.meta ? b.v / b.meta : 0) - (a.meta ? a.v / a.meta : 0));
+  h += '<div class="card"><h2>Metas por categoria</h2>';
+  comMeta.forEach(c => {
+    const p = c.meta > 0 ? Math.round(c.v / c.meta * 100) : null;
+    const cls = p === null ? '' : p > 100 ? 'w' : p >= 80 ? 'a' : 'ok';
+    h += '<div class="m"><div class="r"><span>' + esc(c.n) + '</span><span class="tag ' + cls + '">' + (p === null ? 'sem meta' : p + '%' + (p > 100 ? ' ▲' : '')) + '</span></div>' +
+      (c.meta > 0 ? barraMeta(c.v, c.meta) : '') + '<div class="mut">' + brl0(c.v) + (c.meta > 0 ? ' de ' + brl0(c.meta) : '') + '</div></div>';
+  });
+  if (!comMeta.length) h += '<div class="mut">Nada ainda.</div>';
+  else if (semGasto) h += '<div class="mut" style="margin-top:6px">' + semGasto + ' categoria' + (semGasto > 1 ? 's' : '') + ' sem gasto neste mês.</div>';
+  h += '</div>';
+  h += '<div class="card"><h2>Para onde foi o variável</h2>' + rosca(vars) + '</div>';
+  h += divisao(d.quem, 'Quem gastou (fixo + variável)') + divisao(d.pagamento, 'Forma de pagamento') + evolucao(d.meses);
+  box.innerHTML = h;
+}
+$('mAnt').onclick = () => mudaMes(-1);
+$('mProx').onclick = () => mudaMes(1);
+function mudaMes(n) {
+  const base = S.mes || hojeISO().slice(0, 7);
+  let y = Number(base.slice(0, 4)), m = Number(base.slice(5)) + n;
+  if (m < 1) { m = 12; y--; } if (m > 12) { m = 1; y++; }
+  const novo = y + '-' + p2(m); if (novo > hojeISO().slice(0, 7)) return;
+  S.mes = novo; S.dados = LS.g('cache_' + novo); renderResumo(); carregar();
+}
+
+/* ---------- metas ---------- */
+const num = s => { const n = Number(String(s).replace(/\./g, '').replace(',', '.')); return isNaN(n) ? 0 : n; };
+function renderMetas() {
+  const d = S.dados; if (!d) { $('mLista').innerHTML = '<span class="mut">Carregando…</span>'; return; }
+  $('mTotal').value = String(d.metas.total || 0).replace('.', ',');
+  const box = $('mLista'); box.textContent = '';
+  d.categoriasVar.forEach(n => {
+    const r = document.createElement('div'); r.className = 'metaRow';
+    const l = document.createElement('label'); l.textContent = n;
+    const i = document.createElement('input'); i.inputMode = 'decimal'; i.dataset.cat = n; i.value = String(d.metas.cats[n] || 0).replace('.', ',');
+    i.oninput = somaMetas; r.append(l, i); box.appendChild(r);
+  });
+  $('mTotal').oninput = somaMetas; somaMetas();
+}
+function somaMetas() {
+  const s = Array.from(document.querySelectorAll('#mLista input')).reduce((a, i) => a + num(i.value), 0), t = num($('mTotal').value);
+  $('mSoma').textContent = 'Soma das categorias: ' + brl0(s) + (t > 0 ? (s > t ? ' (acima do total em ' + brl0(s - t) + ')' : ' (' + brl0(t - s) + ' de folga)') : '');
+}
+$('mSalvar').onclick = async () => {
+  const cats = {}; document.querySelectorAll('#mLista input').forEach(i => { cats[i.dataset.cat] = num(i.value); });
+  $('mMsg').textContent = 'Salvando…';
+  const r = await api('salvarMetas', { metas: { total: num($('mTotal').value), cats: cats } });
+  if (r.rede) { $('mMsg').textContent = 'Precisa de internet para salvar as metas.'; return; }
+  $('mMsg').textContent = r.ok ? 'Metas salvas.' : r.erro; if (r.ok) carregar();
+};
+
+/* ---------- ajustes e entrada ---------- */
+document.querySelectorAll('#temas button').forEach(b => b.onclick = () => { S.tema = b.dataset.tema; LS.s('tema', S.tema); aplicaTema(); });
+$('aSalvar').onclick = () => { const n = $('aNome').value.trim(); if (!n) return; S.quem = n; LS.s('quem', n); $('who').textContent = n; $('aMsg').textContent = 'Nome salvo.'; };
+$('aSync').onclick = async () => { $('aMsg').textContent = 'Sincronizando…'; await flush(); await carregar(); $('aMsg').textContent = navigator.onLine ? 'Pronto.' : 'Sem internet.'; };
+$('aSair').onclick = () => { if (S.fila.length && !confirm('Há lançamentos pendentes que ainda não foram enviados. Sair mesmo assim?')) return; LS.d('tk'); S.token = null; mostrarSetup(); };
+
+function mostrarSetup(msg) {
+  $('app').classList.add('hide'); $('v-setup').classList.remove('hide');
+  $('sUrl').value = S.url || ''; $('sNome').value = S.quem || ''; $('sSenha').value = ''; $('sMsg').textContent = msg || '';
+}
+$('sOk').onclick = async () => {
+  const u = $('sUrl').value.trim(), n = $('sNome').value.trim(), s = $('sSenha').value;
+  if (!/^https:\/\/script\.google\.com\/.+\/exec/.test(u)) { $('sMsg').textContent = 'O link precisa começar com https://script.google.com e terminar em /exec.'; return; }
+  if (!n || !s) { $('sMsg').textContent = 'Preencha nome e senha.'; return; }
+  S.url = u; S.quem = n; S.token = s; $('sMsg').textContent = 'Conferindo…';
+  const r = await api('listar', {});
+  if (r.rede) { $('sMsg').textContent = 'Sem internet ou link incorreto.'; return; }
+  if (r.senha) { $('sMsg').textContent = 'Senha incorreta.'; return; }
+  if (!r.ok) { $('sMsg').textContent = r.erro || 'Não consegui falar com a planilha. Confira o link e se o Api.gs foi publicado.'; return; }
+  LS.s('url', u); LS.s('quem', n); LS.s('tk', s); iniciar();
+};
+
+function iniciar() {
+  $('v-setup').classList.add('hide'); $('app').classList.remove('hide');
+  $('who').textContent = S.quem; aplicaTema(); renderPend(); ir('lancar');
+  S.dados = LS.g('cache_' + hojeISO().slice(0, 7)); renderTudo();
+  flush().then(() => carregar());
+  const ios = /iphone|ipad/i.test(navigator.userAgent), standalone = window.navigator.standalone || matchMedia('(display-mode: standalone)').matches;
+  if (ios && !standalone && !LS.g('tipx')) $('tip').classList.remove('hide');
+}
+$('tipx').onclick = e => { e.preventDefault(); LS.s('tipx', 1); $('tip').classList.add('hide'); };
+
+window.addEventListener('online', async () => { setStatus(); const m = await flush(); const n = m.filter(x => x.r.ok).length; if (n) aviso(n + (n > 1 ? ' lançamentos pendentes enviados.' : ' lançamento pendente enviado.'), 'ok'); carregar(); });
+window.addEventListener('offline', setStatus);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && S.token) { flush().then(carregar); } });
+
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+aplicaTema();
+if (S.url && S.token && S.quem) iniciar(); else mostrarSetup();
+</script>
+</body>
+</html>
