@@ -146,7 +146,17 @@ a{color:var(--mut)}
     <div id="nMetaBox"><input id="nMeta" inputmode="decimal" placeholder="Meta mensal em R$ (opcional)" style="margin-bottom:8px"></div>
     <button id="nCriar" style="width:100%">Criar categoria</button>
     <div id="nMsg" class="mut" style="margin-top:8px"></div>
-    <div class="mut" style="margin-top:6px">Ex.: palavras "ração, veterinário, pet shop" fazem o Jarbas entender "80 de ração" como Pets. Para renomear ou apagar uma categoria, use a planilha.</div>
+    <div class="mut" style="margin-top:6px">Ex.: palavras "ração, veterinário, pet shop" fazem o Jarbas entender "80 de ração" como Pets. Para renomear ou apagar, use o card "Gerenciar categorias" abaixo.</div>
+  </div>
+  <div class="card">
+    <h2>Gerenciar categorias</h2>
+    <div id="gLista"></div>
+    <div id="gMover" class="hide" style="margin-top:10px">
+      <div class="mut" id="gMoverTxt"></div>
+      <select id="gDest" style="width:100%;margin:8px 0;font:inherit;color:inherit;background:var(--bg);border:1px solid var(--bd);border-radius:10px;padding:12px"></select>
+      <div class="row"><button id="gMoverOk" style="flex:1">Mover e apagar</button><button id="gMoverNao" class="sec">Cancelar</button></div>
+    </div>
+    <div id="gMsg" class="mut" style="margin-top:8px"></div>
   </div>
   <p class="mut">As metas valem para os dois e são guardadas na planilha. Os valores iniciais são só um ponto de partida: ajuste ao longo dos meses.</p>
 </section>
@@ -224,6 +234,9 @@ function aplicaTema() {
   if (S.tema === 'light' || S.tema === 'dark') r.setAttribute('data-theme', S.tema); else r.removeAttribute('data-theme');
   document.querySelectorAll('#temas button').forEach(b => b.classList.toggle('sel', b.dataset.tema === S.tema));
 }
+
+/* ---------- nomes ---------- */
+function nomeBonito(t) { t = String(t || '').replace(/\s+/g, ' ').trim().slice(0, 40); return t.toLowerCase().replace(/(^|[\s\-'])(\S)/g, (m, a, b) => a + b.toUpperCase()); }
 
 /* ---------- API ---------- */
 async function api(acao, extra) {
@@ -561,11 +574,60 @@ function renderMetas() {
     i.oninput = somaMetas; r.append(l, i); box.appendChild(r);
   });
   $('mTotal').oninput = somaMetas; somaMetas();
+  renderGerenciar();
 }
 function somaMetas() {
   const s = Array.from(document.querySelectorAll('#mLista input')).reduce((a, i) => a + num(i.value), 0), t = num($('mTotal').value);
   $('mSoma').textContent = 'Soma das categorias: ' + brl0(s) + (t > 0 ? (s > t ? ' (acima do total em ' + brl0(s - t) + ')' : ' (' + brl0(t - s) + ' de folga)') : '');
 }
+/* ---------- gerenciar categorias ---------- */
+const CAT_PADRAO = 'Outros variáveis';
+let gApagando = null;
+function renderGerenciar() {
+  const d = S.dados, box = $('gLista'); if (!d || !d.categorias) return;
+  box.textContent = '';
+  d.categorias.forEach(c => {
+    const r = document.createElement('div'); r.className = 'metaRow';
+    const l = document.createElement('label'); l.textContent = c.n + ' · ' + c.t;
+    r.appendChild(l);
+    if (c.n !== CAT_PADRAO) {
+      const b1 = document.createElement('button'); b1.className = 'sec'; b1.textContent = '✏️'; b1.setAttribute('aria-label', 'Renomear');
+      b1.onclick = () => renomearCat(c.n);
+      const b2 = document.createElement('button'); b2.className = 'sec'; b2.textContent = '🗑️'; b2.setAttribute('aria-label', 'Apagar');
+      b2.onclick = () => apagarCat(c.n);
+      const w = document.createElement('div'); w.className = 'row'; w.append(b1, b2); r.appendChild(w);
+    }
+    box.appendChild(r);
+  });
+}
+async function renomearCat(nome) {
+  const novo = prompt('Novo nome para "' + nome + '":', nome);
+  if (novo === null || !novo.trim() || novo.trim() === nome) return;
+  $('gMsg').textContent = 'Renomeando…';
+  const r = await api('renomearCategoria', { de: nome, para: novo.trim() });
+  if (r.rede) { $('gMsg').textContent = 'Precisa de internet para renomear.'; return; }
+  $('gMsg').textContent = r.ok ? r.msg : (r.erro || 'Não consegui renomear.');
+  if (r.ok) { await carregar(); if (S.aba === 'metas') renderMetas(); }
+}
+async function apagarCat(nome, destino) {
+  if (!destino && !confirm('Apagar a categoria "' + nome + '"?')) return;
+  $('gMsg').textContent = 'Apagando…';
+  const r = await api('apagarCategoria', { nome: nome, destino: destino || '' });
+  if (r.rede) { $('gMsg').textContent = 'Precisa de internet para apagar.'; return; }
+  if (r.precisa) {
+    gApagando = nome; $('gMsg').textContent = '';
+    $('gMoverTxt').textContent = '"' + nome + '" tem ' + r.qtd + ' lançamento(s). Para onde movê-los?';
+    const sel = $('gDest'); sel.textContent = '';
+    S.dados.categorias.filter(c => c.n !== nome).forEach(c => { const o = document.createElement('option'); o.value = c.n; o.textContent = c.n; sel.appendChild(o); });
+    $('gMover').classList.remove('hide'); return;
+  }
+  $('gMover').classList.add('hide'); gApagando = null;
+  $('gMsg').textContent = r.ok ? r.msg : (r.erro || 'Não consegui apagar.');
+  if (r.ok) { await carregar(); if (S.aba === 'metas') renderMetas(); }
+}
+$('gMoverOk').onclick = () => { if (gApagando) apagarCat(gApagando, $('gDest').value); };
+$('gMoverNao').onclick = () => { gApagando = null; $('gMover').classList.add('hide'); };
+
 $('nTipo').onchange = () => { $('nMetaBox').classList.toggle('hide', $('nTipo').value !== 'Variável'); };
 $('nCriar').onclick = async () => {
   const nome = $('nNome').value.trim();
@@ -594,7 +656,7 @@ $('eye').onclick = () => { S.oculto = !S.oculto; LS.s('oculto', S.oculto); aplic
 
 /* ---------- ajustes e entrada ---------- */
 document.querySelectorAll('#temas button').forEach(b => b.onclick = () => { S.tema = b.dataset.tema; LS.s('tema', S.tema); aplicaTema(); });
-$('aSalvar').onclick = () => { const n = $('aNome').value.trim(); if (!n) return; S.quem = n; LS.s('quem', n); $('who').textContent = n; $('aMsg').textContent = 'Nome salvo.'; };
+$('aSalvar').onclick = () => { const n = nomeBonito($('aNome').value); if (!n) return; $('aNome').value = n; S.quem = n; LS.s('quem', n); $('who').textContent = n; $('aMsg').textContent = 'Nome salvo.'; };
 $('aSync').onclick = async () => { $('aMsg').textContent = 'Sincronizando…'; await flush(); await carregar(); $('aMsg').textContent = navigator.onLine ? 'Pronto.' : 'Sem internet.'; };
 $('aSair').onclick = () => { if (S.fila.length && !confirm('Há lançamentos pendentes que ainda não foram enviados. Sair mesmo assim?')) return; LS.d('tk'); S.token = null; mostrarSetup(); };
 
@@ -603,7 +665,7 @@ function mostrarSetup(msg) {
   $('sUrl').value = S.url || ''; $('sNome').value = S.quem || ''; $('sSenha').value = ''; $('sMsg').textContent = msg || '';
 }
 $('sOk').onclick = async () => {
-  const u = $('sUrl').value.trim(), n = $('sNome').value.trim(), s = $('sSenha').value;
+  const u = $('sUrl').value.trim(), n = nomeBonito($('sNome').value), s = $('sSenha').value;
   if (!/^https:\/\/script\.google\.com\/.+\/exec/.test(u)) { $('sMsg').textContent = 'O link precisa começar com https://script.google.com e terminar em /exec.'; return; }
   if (!n || !s) { $('sMsg').textContent = 'Preencha nome e senha.'; return; }
   S.url = u; S.quem = n; S.token = s; $('sMsg').textContent = 'Conferindo…';
