@@ -57,6 +57,8 @@ nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px
 nav button{flex:1;background:transparent;color:var(--mut);font-size:12px;font-weight:500;padding:6px 0;border-radius:8px}
 nav button span{display:block;font-size:20px}
 nav button.on{color:var(--ac);font-weight:700}
+nav button{position:relative}
+nav button .dot{position:absolute;top:2px;left:calc(50% + 8px);width:10px;height:10px;border-radius:50%;background:var(--warn);border:2px solid var(--card)}
 .seg{display:flex;gap:6px} .seg button{flex:1} .seg button.sel{background:var(--ac);color:var(--acx)}
 .mes{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;font-weight:600}
 .mes button{padding:6px 14px}
@@ -110,6 +112,7 @@ a{color:var(--mut)}
     <div id="msg"></div>
     <div id="pend" class="pend hide"></div>
   </div>
+  <div id="avisoSemana" class="hide"></div>
   <div id="avisoContas" class="hide"></div>
   <div class="card">
     <h2>Últimos lançamentos</h2>
@@ -354,7 +357,7 @@ function ir(aba) {
   ['lancar', 'resumo', 'contas', 'reserva', 'metas', 'ajustes'].forEach(a => $('v-' + a).classList.toggle('hide', a !== aba));
   document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.aba === aba));
   window.scrollTo(0, 0);
-  if (aba === 'resumo') renderResumo();
+  if (aba === 'resumo') { renderResumo(); marcaSemanaLida(); }
   if (aba === 'metas') renderMetas();
   if (aba === 'contas') renderContas();
   if (aba === 'reserva') renderReserva();
@@ -375,11 +378,11 @@ async function carregar() {
   const mes = S.mes || hojeISO().slice(0, 7);
   const r = await api('listar', { mes: mes });
   if (r.senha) { mostrarSetup('Senha incorreta. Tente de novo.'); return; }
-  if (r.ok) { S.dados = r.dados; LS.s('cache_' + mes, r.dados); LS.s('cache_ult', r.dados.ultimos); LS.s('cache_contas', r.dados.contas || { pend: [], rec: [] }); }
+  if (r.ok) { S.dados = r.dados; LS.s('cache_' + mes, r.dados); LS.s('cache_ult', r.dados.ultimos); LS.s('cache_contas', r.dados.contas || { pend: [], rec: [] }); if (r.dados.semana) LS.s('semana', r.dados.semana); }
   else { const c = LS.g('cache_' + mes); if (c) S.dados = c; }
   renderTudo();
 }
-function renderTudo() { renderLancar(); if (S.aba === 'resumo') renderResumo(); if (S.aba === 'metas') renderMetas(); if (S.aba === 'contas') renderContas(); if (S.aba === 'reserva') renderReserva(); setStatus(); }
+function renderTudo() { renderLancar(); avisoSemana(); if (S.aba === 'resumo') renderResumo(); if (S.aba === 'metas') renderMetas(); if (S.aba === 'contas') renderContas(); if (S.aba === 'reserva') renderReserva(); setStatus(); }
 
 /* ---------- lançar ---------- */
 function aviso(t, tipo) { const m = $('msg'); m.textContent = (S.oculto ? String(t || '').replace(/\d[\d.,]*( reais)/g, '••••$1') : (t || '')); m.className = tipo || ''; }
@@ -967,6 +970,49 @@ function cardContas(d) {
   return h + '</div>';
 }
 
+
+/* ---------- resumo semanal ---------- */
+function semanaAtual() { return (S.dados && S.dados.semana) || LS.g('semana', null); }
+function semanaNova() { const w = semanaAtual(); return !!(w && LS.g('semana_vista', '') < w.id); }
+function marcaSemanaLida() { const w = semanaAtual(); if (w) LS.s('semana_vista', w.id); setTimeout(avisoSemana, 600); }
+function avisoSemana() {
+  const b = $('avisoSemana'), nb = document.querySelector('nav button[data-aba="resumo"]');
+  const nova = semanaNova();
+  if (nb) { const dt = nb.querySelector('.dot'); if (nova && !dt) { const e = document.createElement('i'); e.className = 'dot'; nb.appendChild(e); } if (!nova && dt) dt.remove(); }
+  if (!b) return;
+  if (!nova) { b.className = 'hide'; b.textContent = ''; return; }
+  b.className = 'card ins a'; b.style.cursor = 'pointer';
+  b.innerHTML = '<span>📬</span><div><b>Resumo semanal disponível</b>Toque para ver como foi a sua semana.</div>';
+  b.onclick = () => { S.mes = null; ir('resumo'); };
+}
+function dm(s) { return s.slice(8, 10) + '/' + s.slice(5, 7); }
+function cardSemana(d) {
+  const w = d.semana; if (!w || !d.atual) return '';
+  const novo = semanaNova();
+  let h = '<div class="card"><h2>📬 Resumo da semana' + (novo ? ' <span style="font-size:11px;background:var(--warn);color:#fff;border-radius:8px;padding:2px 7px;vertical-align:middle">novo</span>' : '') + '</h2>';
+  h += '<div class="mut">' + dm(w.ini) + ' a ' + dm(w.fim) + '</div>';
+  h += '<div class="big">' + brl(w.gastos) + '</div><div class="mut">gastos na semana' + (w.qtd ? ' · ' + w.qtd + ' lançamento' + (w.qtd > 1 ? 's' : '') : '') + '</div>';
+  if (w.gastosAnt > 0) {
+    const dif = w.gastos - w.gastosAnt, p = Math.round(Math.abs(dif) / w.gastosAnt * 100);
+    h += '<div class="mut" style="margin-top:4px">' + (dif > 0 ? '▲ ' + p + '% a mais' : dif < 0 ? '▼ ' + p + '% a menos' : 'igual') + ' que a semana anterior (' + brl0(w.gastosAnt) + ')</div>';
+  }
+  if (w.receitas > 0) h += '<div class="lin" style="margin-top:8px"><span>Entrou na semana</span><b>' + brl(w.receitas) + '</b></div><div class="lin"><span>Sobra da semana</span><b style="color:' + (w.receitas - w.gastos < 0 ? 'var(--warn)' : 'var(--ac)') + '">' + (w.receitas - w.gastos < 0 ? '−' : '') + brl(Math.abs(w.receitas - w.gastos)) + '</b></div>';
+  if (w.top.length) { h += '<div style="margin-top:10px"><b style="font-size:13px">Onde mais gastou</b></div>'; w.top.forEach(t => { h += '<div class="lin"><span>' + esc(t.n) + '</span><b>' + brl(t.v) + '</b></div>'; }); }
+  if (w.maior) h += '<div class="mut" style="margin-top:6px">Maior gasto: ' + esc(w.maior.descricao) + ' · ' + brl(w.maior.valor) + '</div>';
+  h += '<div style="margin-top:10px"><b style="font-size:13px">Próximos 7 dias</b></div>';
+  if (w.atrasadas.n) h += '<div class="ins w" style="margin-top:6px"><span>⚠️</span><div><b>' + w.atrasadas.n + (w.atrasadas.n > 1 ? ' contas atrasadas' : ' conta atrasada') + '</b>Total ' + brl(w.atrasadas.valor) + '</div></div>';
+  if (w.prox.length) { w.prox.forEach(c => { h += '<div class="lin"><span>' + dm(c.venc) + ' · ' + esc(c.descricao) + (c.auto ? ' (automática)' : '') + '</span><b>' + brl(c.valor) + '</b></div>'; }); h += '<div class="mut" style="margin-top:4px">Total a pagar: ' + brl(w.proxValor) + '</div>'; }
+  else if (!w.atrasadas.n) h += '<div class="mut">Nenhuma conta vencendo nos próximos 7 dias.</div>';
+  const al = [];
+  if (w.reserva && w.reserva.pct > 0 && w.reserva.minimo > 0) {
+    const falta = w.reserva.minimo - w.reserva.aportado;
+    al.push(falta > 0 ? ['⚠️', 'Reserva: faltam ' + brl(falta) + ' para o aporte mínimo do mês (' + brl(w.reserva.minimo) + ').', 1] : ['✅', 'Reserva: aporte mínimo do mês já feito.', 0]);
+  }
+  if (w.metaVar > 0) { const p = Math.round(w.variavelMes / w.metaVar * 100); al.push([p >= 100 ? '⚠️' : p >= 80 ? '🔔' : '✅', 'Gastos variáveis do mês: ' + p + '% da meta.', p >= 80 ? 1 : 0]); }
+  if (al.length) { h += '<div style="margin-top:10px"><b style="font-size:13px">Alertas</b></div>'; al.forEach(a => { h += '<div class="ins' + (a[2] ? ' w' : '') + '" style="margin-top:6px"><span>' + a[0] + '</span><div>' + a[1] + '</div></div>'; }); }
+  return h + '</div>';
+}
+
 /* ---------- saldo do mês ---------- */
 function cardSaldo(d) {
   const r = d.rec || { total: 0, ant: 0 }, gastos = d.fixo + d.variavel;
@@ -1049,7 +1095,7 @@ function renderResumo() {
   const d = S.dados; const box = $('resumo');
   if (!d || d.mes !== mes) { box.innerHTML = '<div class="card mut">' + (navigator.onLine ? 'Carregando…' : 'Sem dados guardados deste mês.') + '</div>'; return; }
   const m = d.metas, meta = m.total || 0;
-  let h = cardSaldo(d) + cardContas(d) + cardReservaResumo(d) + cardFuturo(d);
+  let h = cardSemana(d) + cardSaldo(d) + cardContas(d) + cardReservaResumo(d) + cardFuturo(d);
   h += '<div class="card"><h2>Total do mês</h2><div class="big">' + brl(d.fixo + d.variavel) + '</div><div class="mut">Fixos ' + brl(d.fixo) + ' · Variáveis ' + brl(d.variavel) + '</div></div>';
   h += '<div class="card"><h2>Gastos variáveis</h2><div class="big">' + brl(d.variavel) + (meta > 0 ? ' <span class="mut" style="font-weight:400">de ' + brl0(meta) + '</span>' : '') + '</div>' +
     (meta > 0 ? barraMeta(d.variavel, meta) : '') +
