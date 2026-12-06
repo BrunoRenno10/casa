@@ -172,6 +172,42 @@ a{color:var(--mut)}
   <p class="mut">Contas com "Avisar no Google Agenda" criam um lembrete no seu calendário (um dia antes e no dia, às 9h). Contas com débito automático entram sozinhas como gasto no dia do vencimento.</p>
 </section>
 
+<!-- RESERVA -->
+<section id="v-reserva" class="hide">
+  <div class="card" id="rsCard"></div>
+  <div class="card">
+    <h2>Guardar ou retirar</h2>
+    <select id="aDest"></select>
+    <div class="row" style="margin-top:6px"><select id="aTipo"><option value="aporte">Aporte</option><option value="retirada">Retirada</option></select><input id="aValor" inputmode="decimal" placeholder="Valor (R$)"></div>
+    <input id="aData" type="date" style="margin-top:6px">
+    <button id="aOk" style="width:100%;margin-top:8px">Anotar</button>
+    <div id="aMsg" class="mut" style="margin-top:6px"></div>
+    <details style="margin-top:8px"><summary style="cursor:pointer;font-weight:600;font-size:14px;color:var(--mut);list-style:none">Histórico de aportes ▾</summary><div id="aHist" style="margin-top:6px"></div></details>
+  </div>
+  <div class="card"><h2>Objetivos</h2><div id="obLista"></div></div>
+  <div class="card" id="obForm">
+    <h2 id="obFormTit">Novo objetivo</h2>
+    <input id="oNome" placeholder="Nome (ex.: Viagem)" autocomplete="off" maxlength="40">
+    <div class="row" style="margin-top:6px"><input id="oAlvo" inputmode="decimal" placeholder="Valor alvo (R$)"><input id="oIni" inputmode="decimal" placeholder="Já guardado (R$)"></div>
+    <div class="mut" style="margin:4px 0 0">Prazo:</div>
+    <input id="oPrazo" type="date" style="margin-top:2px">
+    <div class="row" style="margin-top:8px"><button id="oOk" style="flex:1">Criar objetivo</button><button id="oCancela" class="sec hide">Cancelar</button></div>
+    <div id="oMsg" class="mut" style="margin-top:6px"></div>
+    <div class="mut" style="margin-top:6px">Curto prazo: até 1 ano · médio: 1 a 5 anos · longo: mais de 5 anos. O app calcula quanto guardar por mês para chegar no prazo.</div>
+  </div>
+  <div class="card" id="rsPlano"></div>
+  <details class="card"><summary style="cursor:pointer;font-weight:600;font-size:14px;color:var(--mut);list-style:none">⚙️ Configurar a reserva ▾</summary>
+    <div style="margin-top:8px">
+      <label class="mut">Meses de despesas que a reserva deve cobrir</label><input id="cfMeses" inputmode="numeric">
+      <label class="mut">% da receita que vai para a reserva</label><input id="cfPct" inputmode="decimal">
+      <label class="mut">Saldo que já havia antes de usar o app (R$)</label><input id="cfIni" inputmode="decimal">
+      <label class="mut">Despesa mensal de referência (R$). Deixe 0 para usar a média dos seus meses</label><input id="cfRef" inputmode="decimal">
+      <button id="cfOk" style="width:100%;margin-top:8px">Salvar configuração</button>
+      <div id="cfMsg" class="mut" style="margin-top:6px"></div>
+    </div>
+  </details>
+</section>
+
 <!-- METAS -->
 <section id="v-metas" class="hide">
   <div class="card">
@@ -252,6 +288,7 @@ a{color:var(--mut)}
   <button data-aba="lancar" class="on"><span>✏️</span>Lançar</button>
   <button data-aba="resumo"><span>📊</span>Resumo</button>
   <button data-aba="contas"><span>🧾</span>Contas</button>
+  <button data-aba="reserva"><span>🛡️</span>Reserva</button>
   <button data-aba="metas"><span>🎯</span>Metas</button>
 </nav>
 </div>
@@ -305,12 +342,13 @@ async function api(acao, extra) {
 /* ---------- navegação ---------- */
 function ir(aba) {
   S.aba = aba;
-  ['lancar', 'resumo', 'contas', 'metas', 'ajustes'].forEach(a => $('v-' + a).classList.toggle('hide', a !== aba));
+  ['lancar', 'resumo', 'contas', 'reserva', 'metas', 'ajustes'].forEach(a => $('v-' + a).classList.toggle('hide', a !== aba));
   document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.aba === aba));
   window.scrollTo(0, 0);
   if (aba === 'resumo') renderResumo();
   if (aba === 'metas') renderMetas();
   if (aba === 'contas') renderContas();
+  if (aba === 'reserva') renderReserva();
   if (aba === 'ajustes') { $('aNome').value = S.quem || ''; aplicaTema(); }
 }
 document.querySelectorAll('nav button').forEach(b => b.onclick = () => ir(b.dataset.aba));
@@ -332,7 +370,7 @@ async function carregar() {
   else { const c = LS.g('cache_' + mes); if (c) S.dados = c; }
   renderTudo();
 }
-function renderTudo() { renderLancar(); if (S.aba === 'resumo') renderResumo(); if (S.aba === 'metas') renderMetas(); if (S.aba === 'contas') renderContas(); setStatus(); }
+function renderTudo() { renderLancar(); if (S.aba === 'resumo') renderResumo(); if (S.aba === 'metas') renderMetas(); if (S.aba === 'contas') renderContas(); if (S.aba === 'reserva') renderReserva(); setStatus(); }
 
 /* ---------- lançar ---------- */
 function aviso(t, tipo) { const m = $('msg'); m.textContent = (S.oculto ? String(t || '').replace(/\d[\d.,]*( reais)/g, '••••$1') : (t || '')); m.className = tipo || ''; }
@@ -727,6 +765,157 @@ function cardFuturo(d) {
   return h + '</div>';
 }
 
+/* ---------- reserva e objetivos ---------- */
+const soma = (a, f) => a.reduce((t, x) => t + f(x), 0);
+const mesesAte = iso => Math.max(0, Math.ceil((new Date(iso + 'T12:00:00') - new Date(hojeISO() + 'T12:00:00')) / 864e5 / 30.4375));
+const nomeMesAno = iso => MES3[Number(iso.slice(5, 7)) - 1] + '/' + iso.slice(0, 4);
+const addMesesISO = n => { const d = new Date(hojeISO() + 'T12:00:00'); d.setMonth(d.getMonth() + n); return d.toISOString().slice(0, 7) + '-01'; };
+function barraProg(v, t) { const pct = t > 0 ? Math.max(0, Math.min(100, v / t * 100)) : 0; return '<div class="bar"><i style="width:' + pct + '%"></i></div>'; }
+
+function calcReserva(d) {
+  const R = d && d.reserva; if (!R) return null;
+  const cfg = R.cfg, ap = R.aportes;
+  const saldo = cfg.saldoInicial + soma(ap.filter(a => a.destino === 'Reserva'), a => a.valor);
+  const ms = (d.meses || []).filter(m => m.m <= R.mes);
+  const compl = ms.filter(m => m.m < R.mes && m.f + m.v > 0).slice(-3);
+  const atual = ms.filter(m => m.m === R.mes)[0];
+  const mediaDesp = compl.length ? soma(compl, m => m.f + m.v) / compl.length : (atual ? atual.f + atual.v : 0);
+  const base = cfg.despesaRef > 0 ? cfg.despesaRef : mediaDesp;
+  const comRec = ms.filter(m => m.r > 0).slice(-3);
+  const recRef = R.receitasMes > 0 ? R.receitasMes : (comRec.length ? soma(comRec, m => m.r) / comRec.length : 0);
+  const sobras = compl.filter(m => m.r > 0).map(m => m.r - m.f - m.v);
+  const sobraMedia = sobras.length ? soma(sobras, x => x) / sobras.length : null;
+  const meta = base * cfg.meses, falta = Math.max(0, meta - saldo);
+  const aporteMin = cfg.percentual / 100 * recRef;
+  const objs = R.objetivos.map(o => {
+    const guardado = o.inicial + soma(ap.filter(a => a.destino === o.id), a => a.valor);
+    const falt = Math.max(0, o.alvo - guardado), mr = mesesAte(o.prazo);
+    return { o: o, guardado: guardado, falta: falt, mr: mr, mensal: mr > 0 ? falt / mr : falt, hz: mr <= 12 ? 'Curto prazo' : mr <= 60 ? 'Médio prazo' : 'Longo prazo', atrasado: o.prazo < hojeISO() && falt > 0 };
+  }).sort((a, b) => a.o.prazo.localeCompare(b.o.prazo));
+  return { R: R, cfg: cfg, saldo: saldo, base: base, meta: meta, falta: falta, recRef: recRef, aporteMin: aporteMin, sobraMedia: sobraMedia, objs: objs };
+}
+
+function renderReserva() {
+  const d = S.dados, c = calcReserva(d), card = $('rsCard');
+  if (!$('aDest')) return;
+  if (!c) { card.innerHTML = '<h2>Reserva de emergência</h2><div class="mut">' + (navigator.onLine ? 'Carregando…' : 'Sem dados guardados.') + '</div>'; return; }
+  const R = c.R;
+  // destino do aporte
+  const dest = $('aDest'), cur = dest.value; dest.textContent = '';
+  [['Reserva', 'Reserva de emergência']].concat(R.objetivos.map(o => [o.id, o.nome])).forEach(x => { const o = document.createElement('option'); o.value = x[0]; o.textContent = x[1]; dest.appendChild(o); });
+  if (cur) dest.value = cur; if (!$('aData').value) $('aData').value = hojeISO();
+  if (!$('oPrazo').value) $('oPrazo').value = addMesesISO(12);
+  // card reserva
+  const pct = c.meta > 0 ? Math.round(c.saldo / c.meta * 100) : 0;
+  let h = '<h2>Reserva de emergência · ' + c.cfg.meses + ' meses de despesas</h2><div class="big">' + brl(c.saldo) + '</div><div class="mut">de ' + brl0(c.meta) + ' (' + pct + '%) · base: ' + brl0(c.base) + ' por mês</div>' + barraProg(c.saldo, c.meta);
+  [1, 3, c.cfg.meses].filter((v, i, a) => a.indexOf(v) === i && v <= c.cfg.meses).forEach(m => {
+    const alvo = c.base * m; h += '<div class="lin"><span>' + (c.saldo >= alvo && alvo > 0 ? '✅ ' : '▫️ ') + m + (m > 1 ? ' meses' : ' mês') + '</span><b>' + brl0(alvo) + '</b></div>';
+  });
+  if (c.base <= 0) h += '<div class="mut" style="margin-top:6px">Ainda não há despesas suficientes para calcular a meta. Ajuste em "Configurar a reserva" se quiser informar a despesa mensal.</div>';
+  h += '<div class="lin" style="margin-top:6px"><span>Aporte mínimo deste mês (' + c.cfg.percentual + '% da receita)</span><b>' + brl(c.aporteMin) + '</b></div>';
+  const apo = R.aportadoMes, faltaMes = Math.max(0, c.aporteMin - apo);
+  h += '<div class="lin"><span>Já aportado neste mês</span><b>' + brl(apo) + '</b></div>';
+  if (c.aporteMin > 0) h += '<div class="ins' + (faltaMes > 0 ? ' a' : '') + '" style="margin-top:8px"><span>' + (faltaMes > 0 ? '🟡' : '✅') + '</span><div><b>' + (faltaMes > 0 ? 'Faltam ' + brl0(faltaMes) + ' para o mínimo do mês' : 'Mínimo do mês cumprido') + '</b>' +
+    (c.falta > 0 && c.aporteMin > 0 ? 'Mantendo ' + brl0(c.aporteMin) + ' por mês, a reserva completa fica pronta em ~' + Math.ceil(c.falta / c.aporteMin) + ' meses (' + nomeMesAno(addMesesISO(Math.ceil(c.falta / c.aporteMin))) + ').' : c.falta <= 0 ? 'A reserva já está completa. Novos aportes podem ir para os objetivos.' : '') + '</div></div>';
+  else h += '<div class="mut" style="margin-top:8px">Lance suas receitas para o app calcular o aporte mínimo.</div>';
+  card.innerHTML = h;
+  // histórico
+  const H = $('aHist'); H.textContent = '';
+  const nomeDest = id => id === 'Reserva' ? 'Reserva' : ((R.objetivos.filter(o => o.id === id)[0] || {}).nome || 'Objetivo');
+  if (!R.aportes.length) H.innerHTML = '<span class="mut">Nenhum aporte lançado ainda.</span>';
+  R.aportes.slice(0, 15).forEach(a => {
+    const it = document.createElement('div'); it.className = 'item';
+    const esq = document.createElement('div'); const t = document.createElement('b'); t.textContent = nomeDest(a.destino);
+    const sp = document.createElement('span'); sp.className = 'mut'; sp.textContent = fmtData(a.data) + (a.valor < 0 ? ' · retirada' : ' · aporte') + (a.quem ? ' · ' + a.quem : ''); esq.append(t, sp);
+    const dir = document.createElement('div'); dir.style.textAlign = 'right';
+    const v = document.createElement('b'); v.textContent = brl(a.valor);
+    const bt = document.createElement('button'); bt.className = 'x'; bt.textContent = '×';
+    bt.onclick = async () => { if (!confirm('Apagar este lançamento de ' + brlReal(a.valor) + '?')) return; const r = await api('apagarAporte', { linha: a.linha, valor: a.valor }); $('aMsg').textContent = r.ok ? r.msg : (r.rede ? 'Precisa de internet.' : r.erro); if (r.ok) carregar(); };
+    dir.append(v, bt); it.append(esq, dir); H.appendChild(it);
+  });
+  // objetivos
+  const O = $('obLista'); O.textContent = '';
+  if (!c.objs.length) O.innerHTML = '<span class="mut">Nenhum objetivo ainda. Crie o primeiro abaixo.</span>';
+  c.objs.forEach(x => {
+    const pc = x.o.alvo > 0 ? Math.round(x.guardado / x.o.alvo * 100) : 0;
+    const w = document.createElement('div'); w.className = 'm';
+    let html = '<div class="r"><b>' + esc(x.o.nome) + '</b><span class="tag ' + (x.atrasado ? 'w' : x.falta <= 0 ? 'ok' : 'a') + '">' + (x.falta <= 0 ? 'concluído ✅' : x.atrasado ? 'prazo vencido' : x.hz) + '</span></div>' + barraProg(x.guardado, x.o.alvo) +
+      '<div class="mut">' + brl0(x.guardado) + ' de ' + brl0(x.o.alvo) + ' (' + pc + '%) · prazo ' + fmtData(x.o.prazo) + '/' + x.o.prazo.slice(0, 4) + (x.mr > 0 ? ' · faltam ' + x.mr + (x.mr > 1 ? ' meses' : ' mês') : '') + '</div>';
+    if (x.falta > 0) html += '<div class="mut">Para chegar lá: <b style="color:var(--tx)">' + brl0(x.mensal) + ' por mês</b></div>';
+    w.innerHTML = html;
+    const ac = document.createElement('div'); ac.style.cssText = 'text-align:right;margin-bottom:6px';
+    const ed = document.createElement('button'); ed.className = 'ed'; ed.textContent = '✏️'; ed.onclick = () => editarObjetivo(x.o);
+    const bt = document.createElement('button'); bt.className = 'x'; bt.textContent = '×';
+    bt.onclick = async () => { if (!confirm('Apagar o objetivo "' + x.o.nome + '" e todos os aportes dele?')) return; const r = await api('apagarObjetivo', { id: x.o.id }); $('oMsg').textContent = r.ok ? r.msg : (r.rede ? 'Precisa de internet.' : r.erro); if (r.ok) carregar(); };
+    ac.append(ed, bt); w.appendChild(ac); O.appendChild(w);
+  });
+  // plano
+  const ativos = c.objs.filter(x => x.falta > 0 && !x.atrasado);
+  const somaObj = soma(ativos, x => x.mensal), resMes = c.falta > 0 ? c.aporteMin : 0, totalMes = somaObj + resMes;
+  let p = '<h2>Plano de poupança</h2>';
+  if (!(c.recRef > 0)) p += '<div class="mut">Lance suas receitas para ver quanto do seu orçamento o plano pede.</div>';
+  else {
+    p += '<div class="lin"><span>Reserva (' + c.cfg.percentual + '% da receita)</span><b>' + brl0(resMes) + '</b></div>';
+    ativos.forEach(x => { p += '<div class="lin"><span>' + esc(x.o.nome) + '</span><b>' + brl0(x.mensal) + '</b></div>'; });
+    p += '<div class="lin"><span><b>Total por mês</b></span><b>' + brl0(totalMes) + ' (' + Math.round(totalMes / c.recRef * 100) + '% da receita)</b></div>';
+    if (c.sobraMedia !== null) {
+      const ok = totalMes <= c.sobraMedia;
+      p += '<div class="ins' + (ok ? '' : ' a') + '" style="margin-top:8px"><span>' + (ok ? '✅' : '🟡') + '</span><div><b>' + (ok ? 'O plano cabe no seu orçamento' : 'O plano está acima da sua sobra média') + '</b>Sua sobra média tem sido ' + brl0(c.sobraMedia) + ' por mês (receitas menos gastos). ' +
+        (ok ? '' : 'Faltam ' + brl0(totalMes - c.sobraMedia) + ' por mês: dá para reduzir gastos variáveis, estender o prazo de algum objetivo ou reduzir o valor alvo.') + '</div></div>';
+    } else p += '<div class="mut" style="margin-top:6px">Com mais um mês de receitas e gastos lançados, o app compara o plano com a sua sobra média.</div>';
+  }
+  $('rsPlano').innerHTML = p;
+  // config
+  if (document.activeElement && ['cfMeses', 'cfPct', 'cfIni', 'cfRef'].indexOf(document.activeElement.id) < 0) {
+    $('cfMeses').value = c.cfg.meses; $('cfPct').value = String(c.cfg.percentual).replace('.', ','); $('cfIni').value = String(c.cfg.saldoInicial).replace('.', ','); $('cfRef').value = String(c.cfg.despesaRef).replace('.', ',');
+  }
+}
+$('aOk').onclick = async () => {
+  const valor = num($('aValor').value);
+  if (!(valor > 0)) { $('aMsg').textContent = 'Informe um valor maior que zero.'; return; }
+  $('aOk').disabled = true; $('aMsg').textContent = 'Anotando…';
+  const r = await api('lancarAporte', { id: uid(), destino: $('aDest').value, tipo: $('aTipo').value, valor: valor, data: $('aData').value || hojeISO(), quem: S.quem });
+  $('aOk').disabled = false;
+  if (r.rede) { $('aMsg').textContent = 'Precisa de internet. Tente de novo quando voltar a conexão.'; return; }
+  if (r.senha) { mostrarSetup('Senha incorreta. Tente de novo.'); return; }
+  $('aMsg').textContent = r.ok ? (S.oculto ? 'Anotado.' : r.msg) : (r.erro || 'Não consegui anotar.');
+  if (r.ok) { $('aValor').value = ''; carregar(); }
+};
+let editandoObj = null;
+function editarObjetivo(o) {
+  editandoObj = o; $('obFormTit').textContent = 'Editar objetivo'; $('oOk').textContent = 'Salvar alteração'; $('oCancela').classList.remove('hide');
+  $('oNome').value = o.nome; $('oAlvo').value = String(o.alvo).replace('.', ','); $('oIni').value = String(o.inicial || 0).replace('.', ','); $('oPrazo').value = o.prazo; $('oIni').disabled = true;
+  $('obForm').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+function limpaFormObj() { editandoObj = null; $('obFormTit').textContent = 'Novo objetivo'; $('oOk').textContent = 'Criar objetivo'; $('oCancela').classList.add('hide'); $('oNome').value = ''; $('oAlvo').value = ''; $('oIni').value = ''; $('oIni').disabled = false; $('oPrazo').value = addMesesISO(12); }
+$('oCancela').onclick = () => { limpaFormObj(); $('oMsg').textContent = ''; };
+$('oOk').onclick = async () => {
+  const nome = $('oNome').value.trim(), alvo = num($('oAlvo').value);
+  if (nome.length < 2) { $('oMsg').textContent = 'Informe o nome.'; return; }
+  if (!(alvo > 0)) { $('oMsg').textContent = 'Informe o valor alvo.'; return; }
+  if (!$('oPrazo').value) { $('oMsg').textContent = 'Informe o prazo.'; return; }
+  $('oOk').disabled = true; $('oMsg').textContent = 'Salvando…';
+  const dados = { nome: nome, alvo: alvo, prazo: $('oPrazo').value, inicial: num($('oIni').value) };
+  const r = editandoObj ? await api('editarObjetivo', Object.assign({ id: editandoObj.id }, dados)) : await api('criarObjetivo', dados);
+  $('oOk').disabled = false;
+  if (r.rede) { $('oMsg').textContent = 'Precisa de internet. Tente de novo quando voltar a conexão.'; return; }
+  $('oMsg').textContent = r.ok ? r.msg : (r.erro || 'Não consegui salvar.');
+  if (r.ok) { limpaFormObj(); carregar(); }
+};
+$('cfOk').onclick = async () => {
+  const r = await api('salvarReservaCfg', { meses: num($('cfMeses').value), percentual: num($('cfPct').value), saldoInicial: num($('cfIni').value), despesaRef: num($('cfRef').value) });
+  if (r.rede) { $('cfMsg').textContent = 'Precisa de internet.'; return; }
+  $('cfMsg').textContent = r.ok ? r.msg : r.erro; if (r.ok) carregar();
+};
+
+/* ---------- resumo: reserva ---------- */
+function cardReservaResumo(d) {
+  const c = calcReserva(d); if (!c || !d.atual || !(c.aporteMin > 0)) return '';
+  const apo = c.R.aportadoMes, ok = apo >= c.aporteMin;
+  return '<div class="card"><h2>Reserva neste mês</h2><div class="lin" style="border-top:0"><span>Aportado</span><b>' + brl(apo) + ' <span class="mut" style="font-weight:400">de ' + brl0(c.aporteMin) + '</span></b></div>' + barraProg(apo, c.aporteMin) +
+    '<div class="mut">' + (ok ? '✅ Mínimo do mês cumprido.' : 'Faltam ' + brl0(c.aporteMin - apo) + ' para os ' + c.cfg.percentual + '% da receita.') + ' Reserva: ' + brl0(c.saldo) + ' de ' + brl0(c.meta) + '.</div></div>';
+}
+
 /* ---------- resumo: contas a pagar ---------- */
 function cardContas(d) {
   const pend = ((d.contas && d.contas.pend) || []);
@@ -823,7 +1012,7 @@ function renderResumo() {
   const d = S.dados; const box = $('resumo');
   if (!d || d.mes !== mes) { box.innerHTML = '<div class="card mut">' + (navigator.onLine ? 'Carregando…' : 'Sem dados guardados deste mês.') + '</div>'; return; }
   const m = d.metas, meta = m.total || 0;
-  let h = cardSaldo(d) + cardContas(d) + cardFuturo(d);
+  let h = cardSaldo(d) + cardContas(d) + cardReservaResumo(d) + cardFuturo(d);
   h += '<div class="card"><h2>Total do mês</h2><div class="big">' + brl(d.fixo + d.variavel) + '</div><div class="mut">Fixos ' + brl(d.fixo) + ' · Variáveis ' + brl(d.variavel) + '</div></div>';
   h += '<div class="card"><h2>Gastos variáveis</h2><div class="big">' + brl(d.variavel) + (meta > 0 ? ' <span class="mut" style="font-weight:400">de ' + brl0(meta) + '</span>' : '') + '</div>' +
     (meta > 0 ? barraMeta(d.variavel, meta) : '') +
