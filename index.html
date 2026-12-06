@@ -109,6 +109,7 @@ a{color:var(--mut)}
     <div id="msg"></div>
     <div id="pend" class="pend hide"></div>
   </div>
+  <div id="avisoContas" class="hide"></div>
   <div class="card">
     <h2>Últimos lançamentos</h2>
     <div id="lista"><span class="mut">Carregando…</span></div>
@@ -120,6 +121,7 @@ a{color:var(--mut)}
     <div style="margin-top:10px;font-weight:600;font-size:14px">＋ Nova receita</div>
     <input id="rDesc" placeholder="Descrição (ex.: Salário)" autocomplete="off" maxlength="60" style="margin-top:6px">
     <div class="row" style="margin-top:6px"><input id="rValor" inputmode="decimal" placeholder="Valor (R$)"><input id="rData" type="date"></div>
+    <label style="display:flex;gap:8px;align-items:center;margin-top:8px;font-size:14px"><input type="checkbox" id="rRep" style="width:auto"> Repetir todo mês (a partir do mês que vem)</label>
     <button id="rOk" style="width:100%;margin-top:8px">Lançar receita</button>
     <div id="rMsg" class="mut" style="margin-top:6px"></div>
   </details>
@@ -129,6 +131,30 @@ a{color:var(--mut)}
 <section id="v-resumo" class="hide">
   <div class="mes"><button class="sec" id="mAnt">‹</button><span id="mTit"></span><button class="sec" id="mProx">›</button></div>
   <div id="resumo"><div class="card mut">Carregando…</div></div>
+</section>
+
+<!-- CONTAS -->
+<section id="v-contas" class="hide">
+  <div class="card">
+    <h2 id="cTit">Contas a pagar</h2>
+    <div id="cLista"></div>
+  </div>
+  <div class="card" id="cForm">
+    <h2 id="cFormTit">Nova conta ou boleto</h2>
+    <input id="cDesc" placeholder="Descrição (ex.: Boleto da escola)" autocomplete="off" maxlength="60">
+    <div class="row" style="margin-top:6px"><input id="cValor" inputmode="decimal" placeholder="Valor (R$)"><input id="cVenc" type="date"></div>
+    <select id="cCat" style="margin-top:6px"></select>
+    <select id="cPag" style="margin-top:6px"><option>Boleto</option><option>Pix</option><option>Débito</option><option>Crédito</option><option>Dinheiro</option></select>
+    <select id="cModo" style="margin-top:6px"><option value="Lembrar">Avisar no Google Agenda e eu marco como pago</option><option value="Automático">Débito automático (lança sozinho no dia)</option></select>
+    <label id="cRepBox" style="display:flex;gap:8px;align-items:center;margin-top:8px;font-size:14px"><input type="checkbox" id="cRep" style="width:auto"> Repetir todo mês (a partir do mês que vem)</label>
+    <div class="row" style="margin-top:8px"><button id="cOk" style="flex:1">Anotar conta</button><button id="cCancela" class="sec hide">Cancelar</button></div>
+    <div id="cMsg" class="mut" style="margin-top:6px"></div>
+  </div>
+  <details class="card" id="recDet">
+    <summary style="cursor:pointer;font-weight:600;font-size:14px;color:var(--mut);list-style:none">🔁 Contas e receitas que se repetem ▾</summary>
+    <div id="recorLista" style="margin-top:8px"></div>
+  </details>
+  <p class="mut">Contas com "Avisar no Google Agenda" criam um lembrete no seu calendário (um dia antes e no dia, às 9h). Contas com débito automático entram sozinhas como gasto no dia do vencimento.</p>
 </section>
 
 <!-- METAS -->
@@ -200,7 +226,7 @@ a{color:var(--mut)}
     <label for="eValor">Valor (R$)</label><input id="eValor" inputmode="decimal" autocomplete="off">
     <label for="eCat">Categoria</label><select id="eCat"></select>
     <label for="ePag">Pagamento</label>
-    <select id="ePag"><option>Crédito</option><option>Débito</option><option>Pix</option><option>Dinheiro</option><option>Não informado</option></select>
+    <select id="ePag"><option>Crédito</option><option>Débito</option><option>Pix</option><option>Boleto</option><option>Dinheiro</option><option>Não informado</option></select>
     <label for="eQuem">Quem lançou</label><input id="eQuem" autocomplete="off">
     <div id="eMsg" style="margin-top:12px;min-height:20px;font-size:15px"></div>
     <div class="row" style="margin-top:8px"><button class="sec" id="eCancel" style="flex:1;padding:12px">Cancelar</button><button id="eSalvar" style="flex:1">Salvar</button></div>
@@ -210,6 +236,7 @@ a{color:var(--mut)}
 <nav>
   <button data-aba="lancar" class="on"><span>✏️</span>Lançar</button>
   <button data-aba="resumo"><span>📊</span>Resumo</button>
+  <button data-aba="contas"><span>🧾</span>Contas</button>
   <button data-aba="metas"><span>🎯</span>Metas</button>
 </nav>
 </div>
@@ -263,11 +290,12 @@ async function api(acao, extra) {
 /* ---------- navegação ---------- */
 function ir(aba) {
   S.aba = aba;
-  ['lancar', 'resumo', 'metas', 'ajustes'].forEach(a => $('v-' + a).classList.toggle('hide', a !== aba));
+  ['lancar', 'resumo', 'contas', 'metas', 'ajustes'].forEach(a => $('v-' + a).classList.toggle('hide', a !== aba));
   document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.aba === aba));
   window.scrollTo(0, 0);
   if (aba === 'resumo') renderResumo();
   if (aba === 'metas') renderMetas();
+  if (aba === 'contas') renderContas();
   if (aba === 'ajustes') { $('aNome').value = S.quem || ''; aplicaTema(); }
 }
 document.querySelectorAll('nav button').forEach(b => b.onclick = () => ir(b.dataset.aba));
@@ -285,11 +313,11 @@ async function carregar() {
   const mes = S.mes || hojeISO().slice(0, 7);
   const r = await api('listar', { mes: mes });
   if (r.senha) { mostrarSetup('Senha incorreta. Tente de novo.'); return; }
-  if (r.ok) { S.dados = r.dados; LS.s('cache_' + mes, r.dados); LS.s('cache_ult', r.dados.ultimos); }
+  if (r.ok) { S.dados = r.dados; LS.s('cache_' + mes, r.dados); LS.s('cache_ult', r.dados.ultimos); LS.s('cache_contas', r.dados.contas || { pend: [], rec: [] }); }
   else { const c = LS.g('cache_' + mes); if (c) S.dados = c; }
   renderTudo();
 }
-function renderTudo() { renderLancar(); if (S.aba === 'resumo') renderResumo(); if (S.aba === 'metas') renderMetas(); setStatus(); }
+function renderTudo() { renderLancar(); if (S.aba === 'resumo') renderResumo(); if (S.aba === 'metas') renderMetas(); if (S.aba === 'contas') renderContas(); setStatus(); }
 
 /* ---------- lançar ---------- */
 function aviso(t, tipo) { const m = $('msg'); m.textContent = (S.oculto ? String(t || '').replace(/\d[\d.,]*( reais)/g, '••••$1') : (t || '')); m.className = tipo || ''; }
@@ -364,7 +392,7 @@ function barraMeta(gasto, meta) {
 
 function renderLancar() {
   const d = S.dados;
-  renderReceitas();
+  renderReceitas(); avisoContas();
   const ult = (d && d.ultimos) || LS.g('cache_ult', []) || [];
   const L = $('lista'); L.textContent = '';
   if (!ult.length) { L.innerHTML = '<span class="mut">Nada lançado ainda.</span>'; return; }
@@ -402,7 +430,7 @@ function abrirEditor(x) {
   cats.forEach(c => { const o = document.createElement('option'); o.value = c.n; o.textContent = c.n + (c.t ? ' (' + c.t.toLowerCase() + ')' : ''); sel.appendChild(o); });
   sel.value = x.categoria;
   $('eData').value = x.data; $('eDesc').value = x.descricao; $('eValor').value = String(x.valor).replace('.', ',');
-  $('ePag').value = ['Crédito', 'Débito', 'Pix', 'Dinheiro', 'Não informado'].indexOf(x.pagamento) >= 0 ? x.pagamento : 'Não informado';
+  $('ePag').value = ['Crédito', 'Débito', 'Pix', 'Boleto', 'Dinheiro', 'Não informado'].indexOf(x.pagamento) >= 0 ? x.pagamento : 'Não informado';
   $('eQuem').value = x.quem || S.quem || ''; edMsg('');
   $('edit').classList.remove('hide');
 }
@@ -492,13 +520,152 @@ $('rOk').onclick = async () => {
   if (!desc) { $('rMsg').textContent = 'Informe a descrição (ex.: Salário).'; return; }
   if (!(valor > 0)) { $('rMsg').textContent = 'Informe um valor maior que zero.'; return; }
   $('rOk').disabled = true; $('rMsg').textContent = 'Lançando…';
-  const r = await api('lancarReceita', { id: uid(), descricao: desc, valor: valor, data: data, quem: S.quem });
+  const r = await api('lancarReceita', { id: uid(), descricao: desc, valor: valor, data: data, quem: S.quem, repetir: $('rRep').checked });
   $('rOk').disabled = false;
   if (r.rede) { $('rMsg').textContent = 'Receitas precisam de internet. Tente de novo quando voltar a conexão.'; return; }
   if (r.senha) { mostrarSetup('Senha incorreta. Tente de novo.'); return; }
   $('rMsg').textContent = r.ok ? (S.oculto ? 'Receita anotada.' : r.msg) : (r.erro || 'Não consegui lançar.');
-  if (r.ok) { $('rDesc').value = ''; $('rValor').value = ''; $('rData').value = hojeISO(); carregar(); }
+  if (r.ok) { $('rDesc').value = ''; $('rValor').value = ''; $('rRep').checked = false; $('rData').value = hojeISO(); carregar(); }
 };
+
+/* ---------- contas a pagar ---------- */
+let editandoConta = null;
+const diasAte = iso => Math.round((new Date(iso + 'T12:00:00') - new Date(hojeISO() + 'T12:00:00')) / 864e5);
+function contasPend() { return ((S.dados && S.dados.contas) || LS.g('cache_contas', { pend: [], rec: [] })).pend || []; }
+
+function avisoContas() {
+  const b = $('avisoContas'); if (!b) return;
+  const n = contasPend().filter(c => diasAte(c.venc) <= 3 && !c.auto).length;
+  if (!n) { b.className = 'hide'; b.textContent = ''; return; }
+  b.className = 'card ins a'; b.style.cursor = 'pointer';
+  b.innerHTML = '<span>🔔</span><div><b>' + n + (n > 1 ? ' contas' : ' conta') + ' para pagar</b>Atrasadas ou vencendo em até 3 dias. Toque para ver.</div>';
+  b.onclick = () => ir('contas');
+}
+
+function linhaConta(c) {
+  const dt = diasAte(c.venc);
+  const it = document.createElement('div'); it.className = 'item';
+  const esq = document.createElement('div');
+  const t = document.createElement('b'); t.textContent = c.descricao;
+  const sp = document.createElement('span'); sp.className = 'mut';
+  const quando = dt < 0 ? 'atrasada ' + (-dt) + (dt === -1 ? ' dia' : ' dias') : dt === 0 ? 'vence hoje' : dt === 1 ? 'vence amanhã' : 'vence ' + fmtData(c.venc);
+  sp.textContent = quando + ' · ' + c.categoria + (c.auto ? ' · débito automático' : '') + (c.rec ? ' · 🔁' : '');
+  if (dt < 0) sp.style.color = 'var(--warn)';
+  esq.append(t, sp);
+  const dir = document.createElement('div'); dir.style.textAlign = 'right';
+  const v = document.createElement('b'); v.textContent = brl(c.valor);
+  const pg = document.createElement('button'); pg.className = 'sec'; pg.textContent = '✓ Pago'; pg.style.padding = '4px 10px';
+  pg.onclick = () => pagarConta(c);
+  const ed = document.createElement('button'); ed.className = 'ed'; ed.textContent = '✏️'; ed.setAttribute('aria-label', 'Editar'); ed.onclick = () => editarConta(c);
+  const bt = document.createElement('button'); bt.className = 'x'; bt.textContent = '×'; bt.setAttribute('aria-label', 'Apagar');
+  bt.onclick = async () => {
+    if (!confirm('Apagar a conta "' + c.descricao + '" de ' + brlReal(c.valor) + '?' + (c.rec ? ' Só deste mês: as próximas continuam.' : ''))) return;
+    const r = await api('apagarConta', { id: c.id });
+    if (r.rede) { cMsg('Apagar precisa de internet.'); return; }
+    cMsg(r.ok ? r.msg : r.erro); carregar();
+  };
+  const l2 = document.createElement('div'); l2.style.marginTop = '4px'; l2.append(pg, ed, bt);
+  dir.append(v, l2); it.append(esq, dir);
+  return it;
+}
+
+function cMsg(t) { $('cMsg').textContent = t || ''; }
+
+function renderContas() {
+  const d = S.dados; if (!$('cLista')) return;
+  const sel = $('cCat');
+  if (!sel.options.length && d && d.categorias) d.categorias.forEach(c => { const o = document.createElement('option'); o.value = c.n; o.textContent = c.n; sel.appendChild(o); });
+  if (!$('cVenc').value) $('cVenc').value = hojeISO();
+  const L = $('cLista'); L.textContent = '';
+  const pend = contasPend();
+  const total = pend.reduce((a, c) => a + c.valor, 0);
+  $('cTit').innerHTML = pend.length ? 'Contas a pagar · <b style="color:var(--tx)">' + brl(total) + '</b>' : 'Contas a pagar';
+  if (!pend.length) L.innerHTML = '<span class="mut">Nenhuma conta pendente. Use o formulário abaixo para anotar um boleto ou uma conta que vai vencer.</span>';
+  const grupos = [['Atrasadas', c => diasAte(c.venc) < 0], ['Próximos 7 dias', c => diasAte(c.venc) >= 0 && diasAte(c.venc) <= 7], ['Mais adiante', c => diasAte(c.venc) > 7]];
+  grupos.forEach(g => {
+    const its = pend.filter(g[1]); if (!its.length) return;
+    const h = document.createElement('div'); h.className = 'mut'; h.style.cssText = 'font-weight:600;margin:10px 0 2px'; h.textContent = g[0]; L.appendChild(h);
+    its.forEach(c => L.appendChild(linhaConta(c)));
+  });
+  // contas e receitas que se repetem
+  const R = $('recorLista'); R.textContent = '';
+  const recs = ((d && d.contas) || { rec: [] }).rec || [];
+  if (!recs.length) R.innerHTML = '<span class="mut">Nada se repete ainda. Marque "Repetir todo mês" ao anotar uma conta ou receita.</span>';
+  recs.forEach(r => {
+    const it = document.createElement('div'); it.className = 'item';
+    const esq = document.createElement('div');
+    const t = document.createElement('b'); t.textContent = (r.natureza === 'Receita' ? '💰 ' : '') + r.descricao + (r.ativo ? '' : ' (pausada)');
+    const sp = document.createElement('span'); sp.className = 'mut'; sp.textContent = 'todo dia ' + r.dia + (r.natureza === 'Receita' ? ' · receita' : ' · ' + r.categoria) + (r.modo === 'Automático' ? ' · automático' : ' · lembrete');
+    esq.append(t, sp);
+    const dir = document.createElement('div'); dir.style.textAlign = 'right';
+    const v = document.createElement('b'); v.textContent = brl(r.valor);
+    const ed = document.createElement('button'); ed.className = 'ed'; ed.textContent = '✏️'; ed.onclick = () => editarRecor(r);
+    const ps = document.createElement('button'); ps.className = 'ed'; ps.textContent = r.ativo ? '⏸' : '▶️'; ps.onclick = async () => { const x = await api('editarRecor', { id: r.id, ativo: !r.ativo }); cMsg(x.ok ? x.msg : (x.erro || 'Precisa de internet.')); if (x.ok) carregar(); };
+    const bt = document.createElement('button'); bt.className = 'x'; bt.textContent = '×';
+    bt.onclick = async () => {
+      if (!confirm('Apagar a recorrência "' + r.descricao + '"? As contas pendentes dela também serão apagadas; o que já foi lançado continua.')) return;
+      const x = await api('apagarRecor', { id: r.id }); cMsg(x.ok ? x.msg : (x.rede ? 'Precisa de internet.' : x.erro)); if (x.ok) carregar();
+    };
+    dir.append(v, ed, ps, bt); it.append(esq, dir); R.appendChild(it);
+  });
+  avisoContas();
+}
+
+async function pagarConta(c) {
+  const v = prompt('Valor pago de "' + c.descricao + '" (R$):', String(c.valor).replace('.', ',')); if (v === null) return;
+  const valor = num(v); if (!(valor > 0)) { cMsg('Informe um valor maior que zero.'); return; }
+  cMsg('Registrando pagamento…');
+  const r = await api('pagarConta', { id: c.id, valor: valor, data: hojeISO(), quem: S.quem });
+  if (r.rede) { cMsg('Marcar como pago precisa de internet.'); return; }
+  cMsg(r.ok ? (S.oculto ? 'Pago.' : r.msg) : r.erro); if (r.ok) carregar();
+}
+function editarConta(c) {
+  editandoConta = c;
+  $('cFormTit').textContent = 'Editar conta'; $('cOk').textContent = 'Salvar alteração'; $('cCancela').classList.remove('hide'); $('cRepBox').classList.add('hide');
+  $('cDesc').value = c.descricao; $('cValor').value = String(c.valor).replace('.', ','); $('cVenc').value = c.venc;
+  $('cCat').value = c.categoria; $('cPag').value = c.pagamento; $('cModo').value = c.auto ? 'Automático' : 'Lembrar';
+  $('cForm').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+function limpaFormConta() {
+  editandoConta = null; $('cFormTit').textContent = 'Nova conta ou boleto'; $('cOk').textContent = 'Anotar conta'; $('cCancela').classList.add('hide'); $('cRepBox').classList.remove('hide');
+  $('cDesc').value = ''; $('cValor').value = ''; $('cVenc').value = hojeISO(); $('cRep').checked = false;
+}
+$('cCancela').onclick = () => { limpaFormConta(); cMsg(''); };
+$('cOk').onclick = async () => {
+  const desc = $('cDesc').value.trim(), valor = num($('cValor').value);
+  if (!desc) { cMsg('Informe a descrição.'); return; }
+  if (!(valor > 0)) { cMsg('Informe um valor maior que zero.'); return; }
+  if (!$('cVenc').value) { cMsg('Informe o vencimento.'); return; }
+  $('cOk').disabled = true; cMsg('Salvando…');
+  const dados = { descricao: desc, valor: valor, venc: $('cVenc').value, categoria: $('cCat').value, pagamento: $('cPag').value, modo: $('cModo').value, quem: S.quem };
+  const r = editandoConta ? await api('editarConta', Object.assign({ id: editandoConta.id }, dados)) : await api('criarConta', Object.assign({ repetir: $('cRep').checked }, dados));
+  $('cOk').disabled = false;
+  if (r.rede) { cMsg('Contas precisam de internet. Tente de novo quando voltar a conexão.'); return; }
+  if (r.senha) { mostrarSetup('Senha incorreta. Tente de novo.'); return; }
+  cMsg(r.ok ? (S.oculto ? 'Conta anotada.' : r.msg) : (r.erro || 'Não consegui salvar.'));
+  if (r.ok) { limpaFormConta(); carregar(); }
+};
+async function editarRecor(r) {
+  const v = prompt('Novo valor de "' + r.descricao + '" (R$):', String(r.valor).replace('.', ',')); if (v === null) return;
+  const valor = num(v); if (!(valor > 0)) { cMsg('Informe um valor maior que zero.'); return; }
+  const dia = prompt('Dia do mês (1 a 31):', String(r.dia)); if (dia === null) return;
+  const x = await api('editarRecor', { id: r.id, valor: valor, dia: Number(dia) });
+  cMsg(x.ok ? x.msg : (x.rede ? 'Precisa de internet.' : x.erro)); if (x.ok) carregar();
+}
+
+/* ---------- resumo: contas a pagar ---------- */
+function cardContas(d) {
+  const pend = ((d.contas && d.contas.pend) || []);
+  const doMes = pend.filter(c => c.venc.slice(0, 7) === d.mes);
+  if (!doMes.length) return '';
+  const falta = doMes.reduce((a, c) => a + c.valor, 0);
+  const sete = d.atual ? pend.filter(c => diasAte(c.venc) >= 0 && diasAte(c.venc) <= 7).reduce((a, c) => a + c.valor, 0) : 0;
+  let h = '<div class="card"><h2>Contas a pagar neste mês</h2><div class="big">' + brl(falta) + '</div><div class="mut">' + doMes.length + (doMes.length > 1 ? ' contas pendentes' : ' conta pendente') + '</div>';
+  if (sete > 0) h += '<div class="lin" style="margin-top:8px"><span>Vencem nos próximos 7 dias</span><b>' + brl(sete) + '</b></div>';
+  const r = d.rec || { total: 0 };
+  if (r.total > 0) { const livre = r.total - d.fixo - d.variavel - falta; h += '<div class="lin"><span>Sobra depois de pagar tudo</span><b style="color:' + (livre < 0 ? 'var(--warn)' : 'var(--ac)') + '">' + (livre < 0 ? '−' : '') + brl(Math.abs(livre)) + '</b></div>'; }
+  return h + '</div>';
+}
 
 /* ---------- saldo do mês ---------- */
 function cardSaldo(d) {
@@ -582,7 +749,7 @@ function renderResumo() {
   const d = S.dados; const box = $('resumo');
   if (!d || d.mes !== mes) { box.innerHTML = '<div class="card mut">' + (navigator.onLine ? 'Carregando…' : 'Sem dados guardados deste mês.') + '</div>'; return; }
   const m = d.metas, meta = m.total || 0;
-  let h = cardSaldo(d);
+  let h = cardSaldo(d) + cardContas(d);
   h += '<div class="card"><h2>Total do mês</h2><div class="big">' + brl(d.fixo + d.variavel) + '</div><div class="mut">Fixos ' + brl(d.fixo) + ' · Variáveis ' + brl(d.variavel) + '</div></div>';
   h += '<div class="card"><h2>Gastos variáveis</h2><div class="big">' + brl(d.variavel) + (meta > 0 ? ' <span class="mut" style="font-weight:400">de ' + brl0(meta) + '</span>' : '') + '</div>' +
     (meta > 0 ? barraMeta(d.variavel, meta) : '') +
