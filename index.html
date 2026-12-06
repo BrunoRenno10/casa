@@ -136,7 +136,7 @@ a{color:var(--mut)}
   <div class="card" id="pgCard">
     <h2>🔎 Pergunte ao app</h2>
     <div style="display:flex;gap:8px"><input id="pgIn" maxlength="200" placeholder="Ex.: quanto gastei ontem?" style="flex:1" enterkeyhint="send"><button id="pgOk">Ok</button></div>
-    <div class="mut" style="margin-top:6px;font-size:12px">Para falar, toque no 🎤 do teclado do iPhone.</div>
+    <div class="mut" style="margin-top:6px;font-size:12px">Para falar, toque no 🎤 do teclado do iPhone. Depois de uma resposta, pergunte "e no mês passado?" ou "e da Raphaella?".</div>
     <div id="pgEx" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px"></div>
     <div id="pgOut" style="margin-top:10px"></div>
   </div>
@@ -990,7 +990,7 @@ function cardContas(d) {
 
 
 /* ---------- pergunte ao app ---------- */
-const PG_EX = ['Quanto gastei ontem?', 'Onde gastei mais este mês?', 'Gastos desta semana comparado ao mês passado', 'Maior gasto da semana', 'Quanto recebi este mês?'];
+const PG_EX = ['Quanto gastei ontem?', 'Onde gastei mais este mês?', 'Quais contas vencem esta semana?', 'Quanto tenho na reserva?', 'Quanto falta para o casamento?', 'Quanto ainda posso gastar este mês?', 'Quanto sobrou este mês?'];
 PG_EX.forEach(t => { const b = document.createElement('button'); b.className = 'sec'; b.style.cssText = 'font-size:12px;padding:6px 10px'; b.textContent = t; b.onclick = () => { $('pgIn').value = t; pgPerguntar(); }; $('pgEx').appendChild(b); });
 function pgMask(t) { return S.oculto ? String(t).replace(/R\$\s?[\d.,]+/g, 'R$ ••••') : String(t); }
 function pgMostra(r) {
@@ -1007,10 +1007,11 @@ async function pgPerguntar() {
   if (q.length < 4) { out.innerHTML = '<span class="mut">Escreva ou dite a pergunta.</span>'; return; }
   if (!navigator.onLine) { out.innerHTML = '<span class="mut">Sem internet. As perguntas precisam de conexão.</span>'; return; }
   $('pgOk').disabled = true; out.innerHTML = '<span class="mut">Calculando…</span>';
-  const r = await api('perguntar', { pergunta: q, quem: S.quem || '' });
+  const r = await api('perguntar', { pergunta: q, quem: S.quem || '', anterior: S.pgQ || null });
   $('pgOk').disabled = false;
   if (r.rede) { out.innerHTML = '<span class="mut">Sem conexão com o servidor.</span>'; return; }
   if (r.senha) { mostrarSetup('Senha incorreta. Tente de novo.'); return; }
+  S.pgQ = r.ok && r.q ? r.q : null;
   pgMostra(r);
 }
 $('pgOk').onclick = pgPerguntar;
