@@ -133,8 +133,24 @@ a{color:var(--mut)}
 
 <!-- RESUMO -->
 <section id="v-resumo" class="hide">
+  <div class="card" id="pgCard">
+    <h2>🔎 Pergunte ao app</h2>
+    <div style="display:flex;gap:8px"><input id="pgIn" maxlength="200" placeholder="Ex.: quanto gastei ontem?" style="flex:1" enterkeyhint="send"><button id="pgOk">Ok</button></div>
+    <div class="mut" style="margin-top:6px;font-size:12px">Para falar, toque no 🎤 do teclado do iPhone.</div>
+    <div id="pgEx" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px"></div>
+    <div id="pgOut" style="margin-top:10px"></div>
+  </div>
   <div class="mes"><button class="sec" id="mAnt">‹</button><span id="mTit"></span><button class="sec" id="mProx">›</button></div>
   <div id="resumo"><div class="card mut">Carregando…</div></div>
+  <div class="card" id="iaCard">
+    <h2>🤖 Análise com IA</h2>
+    <div class="mut">Uma leitura rápida do mês, ou pergunte algo sobre os gastos.</div>
+    <button id="iaAn" style="width:100%;margin-top:10px">Analisar este mês</button>
+    <input id="iaPer" maxlength="300" placeholder="Ou pergunte: por que gastei mais este mês?" style="margin-top:10px">
+    <button id="iaEnv" class="sec" style="width:100%;margin-top:8px">Perguntar</button>
+    <div id="iaOut" style="margin-top:10px;font-size:14px;line-height:1.5"></div>
+    <div class="mut" style="margin-top:8px;font-size:12px">Vai para o Google só o mês, as categorias e os valores somados, sem descrições nem nomes. No plano gratuito o Google pode usar o conteúdo para melhorar seus produtos, então não escreva dados pessoais na pergunta.</div>
+  </div>
 </section>
 
 <!-- CONTAS -->
@@ -970,6 +986,55 @@ function cardContas(d) {
   return h + '</div>';
 }
 
+
+
+
+/* ---------- pergunte ao app ---------- */
+const PG_EX = ['Quanto gastei ontem?', 'Onde gastei mais este mês?', 'Gastos desta semana comparado ao mês passado', 'Maior gasto da semana', 'Quanto recebi este mês?'];
+PG_EX.forEach(t => { const b = document.createElement('button'); b.className = 'sec'; b.style.cssText = 'font-size:12px;padding:6px 10px'; b.textContent = t; b.onclick = () => { $('pgIn').value = t; pgPerguntar(); }; $('pgEx').appendChild(b); });
+function pgMask(t) { return S.oculto ? String(t).replace(/R\$\s?[\d.,]+/g, 'R$ ••••') : String(t); }
+function pgMostra(r) {
+  const out = $('pgOut'); S.pgUlt = r;
+  if (!r.ok) { out.innerHTML = '<div style="color:var(--warn)">' + esc(r.erro || 'Não deu certo.') + '</div>'; return; }
+  let h = '<div class="mut" style="font-size:12px">Entendi: ' + esc(pgMask(r.entendi)) + (r.origem === 'ia' ? ' · 🤖 interpretado pela IA' : '') + '</div>';
+  h += '<div class="big" style="margin-top:6px;font-size:22px">' + esc(pgMask(r.resposta)) + '</div>';
+  (r.linhas || []).forEach(l => { h += '<div class="lin"><span>' + esc(pgMask(l.t)) + '</span><b>' + esc(pgMask(l.v)) + '</b></div>'; });
+  if (r.aviso) h += '<div class="ins w" style="margin-top:8px"><span>⚠️</span><div>' + esc(pgMask(r.aviso)) + '</div></div>';
+  out.innerHTML = h;
+}
+async function pgPerguntar() {
+  const q = $('pgIn').value.trim(), out = $('pgOut');
+  if (q.length < 4) { out.innerHTML = '<span class="mut">Escreva ou dite a pergunta.</span>'; return; }
+  if (!navigator.onLine) { out.innerHTML = '<span class="mut">Sem internet. As perguntas precisam de conexão.</span>'; return; }
+  $('pgOk').disabled = true; out.innerHTML = '<span class="mut">Calculando…</span>';
+  const r = await api('perguntar', { pergunta: q, quem: S.quem || '' });
+  $('pgOk').disabled = false;
+  if (r.rede) { out.innerHTML = '<span class="mut">Sem conexão com o servidor.</span>'; return; }
+  if (r.senha) { mostrarSetup('Senha incorreta. Tente de novo.'); return; }
+  pgMostra(r);
+}
+$('pgOk').onclick = pgPerguntar;
+$('pgIn').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); pgPerguntar(); } });
+
+/* ---------- análise com IA ---------- */
+function iaFormata(t) {
+  if (S.oculto) t = t.replace(/R\$\s?[\d.,]+/g, 'R$ ••••');
+  let h = esc(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').split('\n').map(l => l.trim()).filter(Boolean).map(l => /^[-*•]\s+/.test(l) ? '<div style="padding-left:14px;text-indent:-12px">• ' + l.replace(/^[-*•]\s+/, '') + '</div>' : '<p style="margin:6px 0">' + l + '</p>').join('');
+  return h;
+}
+async function iaPedir(pergunta) {
+  const out = $('iaOut');
+  if (!navigator.onLine) { out.innerHTML = '<span class="mut">Sem internet. A análise precisa de conexão.</span>'; return; }
+  $('iaAn').disabled = $('iaEnv').disabled = true;
+  out.innerHTML = '<span class="mut">Analisando… pode levar alguns segundos.</span>';
+  const r = await api('perguntarIA', { mes: S.mes || hojeISO().slice(0, 7), pergunta: pergunta || '' });
+  $('iaAn').disabled = $('iaEnv').disabled = false;
+  if (r.rede) { out.innerHTML = '<span class="mut">Sem conexão com o servidor.</span>'; return; }
+  if (!r.ok) { out.innerHTML = '<span style="color:var(--warn)">' + esc(r.erro || 'Não deu certo.') + '</span>'; return; }
+  S.iaTxt = r.texto; out.innerHTML = iaFormata(r.texto);
+}
+$('iaAn').onclick = () => iaPedir('');
+$('iaEnv').onclick = () => { const q = $('iaPer').value.trim(); if (!q) { $('iaOut').innerHTML = '<span class="mut">Escreva a pergunta primeiro.</span>'; return; } iaPedir(q); };
 
 /* ---------- resumo semanal ---------- */
 function semanaAtual() { return (S.dados && S.dados.semana) || LS.g('semana', null); }
