@@ -110,19 +110,20 @@ a{color:var(--mut)}
     <div id="pend" class="pend hide"></div>
   </div>
   <div class="card" id="miniMeta"></div>
-  <div class="card" id="recBox">
-    <h2 id="recTit">Receitas do mês</h2>
+  <div class="card">
+    <h2>Últimos lançamentos</h2>
+    <div id="lista"><span class="mut">Carregando…</span></div>
+  </div>
+  <details class="card" id="recBox">
+    <summary style="cursor:pointer;font-weight:600;font-size:14px;color:var(--mut);list-style:none">💰 Receitas ▾</summary>
+    <h2 id="recTit" style="margin-top:10px">Receitas do mês</h2>
     <div id="recLista"></div>
     <div style="margin-top:10px;font-weight:600;font-size:14px">＋ Nova receita</div>
     <input id="rDesc" placeholder="Descrição (ex.: Salário)" autocomplete="off" maxlength="60" style="margin-top:6px">
     <div class="row" style="margin-top:6px"><input id="rValor" inputmode="decimal" placeholder="Valor (R$)"><input id="rData" type="date"></div>
     <button id="rOk" style="width:100%;margin-top:8px">Lançar receita</button>
     <div id="rMsg" class="mut" style="margin-top:6px"></div>
-  </div>
-  <div class="card">
-    <h2>Últimos lançamentos</h2>
-    <div id="lista"><span class="mut">Carregando…</span></div>
-  </div>
+  </details>
 </section>
 
 <!-- RESUMO -->
@@ -370,8 +371,7 @@ function renderLancar() {
     mm.innerHTML = '<h2>Variável de ' + esc(MESES[Number(d.mes.slice(5)) - 1]) + '</h2><div class="big">' + brl(d.variavel) +
       (meta > 0 ? ' <span class="mut" style="font-weight:400">de ' + brl0(meta) + '</span>' : '') + '</div>' +
       (meta > 0 ? barraMeta(d.variavel, meta) : '<div class="mut">Defina sua meta na aba Metas.</div>') +
-      '<div class="mut" style="margin-top:4px">Fixos ' + brl(d.fixo) + ' · <b>Total do mês ' + brl(d.fixo + d.variavel) + '</b></div>' +
-      (d.rec && d.rec.total > 0 ? '<div class="mut" style="margin-top:4px">Receitas ' + brl(d.rec.total) + ' · <b>Sobra ' + brl(d.rec.total - d.fixo - d.variavel) + '</b></div>' : '');
+      '<div class="mut" style="margin-top:4px">Fixos ' + brl(d.fixo) + ' · <b>Total do mês ' + brl(d.fixo + d.variavel) + '</b></div>';
   } else mm.innerHTML = '<h2>Variável do mês</h2><div class="mut">—</div>';
 
   renderReceitas();
