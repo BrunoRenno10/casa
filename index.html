@@ -104,6 +104,7 @@ a{color:var(--mut)}
       <button class="sec" data-add="no pix">Pix</button>
       <button class="sec" data-add="em dinheiro">Dinheiro</button>
       <button class="sec" data-add="ontem">Ontem</button>
+      <button class="sec" id="chipParc">Parcelado</button>
     </div>
     <button id="enviar" style="width:100%;margin-top:10px">Anotar</button>
     <div id="msg"></div>
@@ -150,6 +151,20 @@ a{color:var(--mut)}
     <div class="row" style="margin-top:8px"><button id="cOk" style="flex:1">Anotar conta</button><button id="cCancela" class="sec hide">Cancelar</button></div>
     <div id="cMsg" class="mut" style="margin-top:6px"></div>
   </div>
+  <div class="card" id="pForm">
+    <h2>Compra parcelada</h2>
+    <input id="pDesc" placeholder="Descrição (ex.: Geladeira)" autocomplete="off" maxlength="60">
+    <div class="row" style="margin-top:6px"><input id="pValor" inputmode="decimal" placeholder="Valor (R$)"><select id="pTipo"><option value="parcela">Valor da parcela</option><option value="total">Total da compra</option></select></div>
+    <div class="row" style="margin-top:6px"><input id="pK" inputmode="numeric" placeholder="Parcela atual" value="1"><input id="pN" inputmode="numeric" placeholder="Total de parcelas"></div>
+    <div class="mut" style="margin:4px 0 0">Data da parcela atual:</div>
+    <input id="pData" type="date" style="margin-top:2px">
+    <select id="pCat" style="margin-top:6px"></select>
+    <select id="pPag" style="margin-top:6px"><option>Crédito</option><option>Débito</option><option>Pix</option><option>Boleto</option><option>Dinheiro</option></select>
+    <button id="pOk" style="width:100%;margin-top:8px">Lançar parcelas</button>
+    <div id="pMsg" class="mut" style="margin-top:6px"></div>
+    <div class="mut" style="margin-top:6px">Todas as parcelas que faltam entram de uma vez, uma por mês, e já contam nos meses seguintes. Compra no meio do caminho? Informe a parcela atual (ex.: 3 de 10) e o valor da parcela. Para compras novas, você também pode dizer por voz: "1200 em 10x de geladeira".</div>
+  </div>
+  <div class="card" id="pAnd"><h2>Parcelamentos em andamento</h2><div id="pLista"></div></div>
   <details class="card" id="recDet">
     <summary style="cursor:pointer;font-weight:600;font-size:14px;color:var(--mut);list-style:none">🔁 Contas e receitas que se repetem ▾</summary>
     <div id="recorLista" style="margin-top:8px"></div>
@@ -574,7 +589,7 @@ function cMsg(t) { $('cMsg').textContent = t || ''; }
 function renderContas() {
   const d = S.dados; if (!$('cLista')) return;
   const sel = $('cCat');
-  if (!sel.options.length && d && d.categorias) d.categorias.forEach(c => { const o = document.createElement('option'); o.value = c.n; o.textContent = c.n; sel.appendChild(o); });
+  preencheCats(sel, d);
   if (!$('cVenc').value) $('cVenc').value = hojeISO();
   const L = $('cLista'); L.textContent = '';
   const pend = contasPend();
@@ -608,7 +623,7 @@ function renderContas() {
     };
     dir.append(v, ed, ps, bt); it.append(esq, dir); R.appendChild(it);
   });
-  avisoContas();
+  renderParcelas(); avisoContas();
 }
 
 async function pagarConta(c) {
@@ -651,6 +666,65 @@ async function editarRecor(r) {
   const dia = prompt('Dia do mês (1 a 31):', String(r.dia)); if (dia === null) return;
   const x = await api('editarRecor', { id: r.id, valor: valor, dia: Number(dia) });
   cMsg(x.ok ? x.msg : (x.rede ? 'Precisa de internet.' : x.erro)); if (x.ok) carregar();
+}
+
+/* ---------- compras parceladas ---------- */
+$('chipParc').onclick = () => {
+  const n = prompt('Em quantas vezes? O valor que você digitou será o TOTAL da compra. (Para informar o valor da parcela, escreva por exemplo "10x de 120".)', '10');
+  if (n === null || !(Number(n) >= 2)) return;
+  const f = $('frase'); f.value = (f.value.trim() + ' em ' + Math.floor(Number(n)) + 'x').trim(); f.focus();
+};
+function preencheCats(sel, d) {
+  const cur = sel.value; sel.textContent = '';
+  ((d && d.categorias) || []).forEach(c => { const o = document.createElement('option'); o.value = c.n; o.textContent = c.n; sel.appendChild(o); });
+  if (cur) sel.value = cur;
+}
+function renderParcelas() {
+  const d = S.dados; if (!$('pLista')) return;
+  preencheCats($('pCat'), d); if (!$('pData').value) $('pData').value = hojeISO();
+  const L = $('pLista'); L.textContent = '';
+  const ps = (d && d.parcelamentos) || [];
+  if (!ps.length) { L.innerHTML = '<span class="mut">Nenhuma compra parcelada com parcelas a vencer.</span>'; return; }
+  ps.forEach(x => {
+    const it = document.createElement('div'); it.className = 'item';
+    const esq = document.createElement('div');
+    const t = document.createElement('b'); t.textContent = x.descricao;
+    const sp = document.createElement('span'); sp.className = 'mut';
+    sp.textContent = x.restantes + (x.restantes > 1 ? ' parcelas' : ' parcela') + ' de ' + brl(x.valor) + ' · próxima ' + fmtData(x.proxima);
+    esq.append(t, sp);
+    const dir = document.createElement('div'); dir.style.textAlign = 'right';
+    const v = document.createElement('b'); v.textContent = brl(x.total);
+    const bt = document.createElement('button'); bt.className = 'x'; bt.textContent = '×'; bt.setAttribute('aria-label', 'Cancelar parcelas restantes');
+    bt.onclick = async () => {
+      if (!confirm('Cancelar as ' + x.restantes + ' parcela(s) restante(s) de "' + x.descricao + '"? As parcelas já lançadas continuam.')) return;
+      const r = await api('apagarParcelas', { serie: x.serie });
+      if (r.rede) { $('pMsg').textContent = 'Cancelar precisa de internet.'; return; }
+      $('pMsg').textContent = r.ok ? r.msg : r.erro; carregar();
+    };
+    dir.append(v, bt); it.append(esq, dir); L.appendChild(it);
+  });
+}
+$('pOk').onclick = async () => {
+  const desc = $('pDesc').value.trim(), valor = num($('pValor').value), n = Number($('pN').value), k0 = Number($('pK').value || 1);
+  if (!desc) { $('pMsg').textContent = 'Informe a descrição.'; return; }
+  if (!(valor > 0)) { $('pMsg').textContent = 'Informe o valor.'; return; }
+  if (!(n >= 2)) { $('pMsg').textContent = 'Informe o total de parcelas (2 ou mais).'; return; }
+  if (!(k0 >= 1 && k0 <= n)) { $('pMsg').textContent = 'A parcela atual deve estar entre 1 e ' + n + '.'; return; }
+  $('pOk').disabled = true; $('pMsg').textContent = 'Lançando…';
+  const r = await api('criarParcelas', { id: uid(), descricao: desc, valor: valor, valorEhTotal: $('pTipo').value === 'total', n: n, k0: k0, data: $('pData').value || hojeISO(), categoria: $('pCat').value, pagamento: $('pPag').value, quem: S.quem });
+  $('pOk').disabled = false;
+  if (r.rede) { $('pMsg').textContent = 'Parcelas precisam de internet. Tente de novo quando voltar a conexão.'; return; }
+  if (r.senha) { mostrarSetup('Senha incorreta. Tente de novo.'); return; }
+  $('pMsg').textContent = r.ok ? (S.oculto ? 'Parcelas anotadas.' : r.msg) : (r.erro || 'Não consegui lançar.');
+  if (r.ok) { $('pDesc').value = ''; $('pValor').value = ''; $('pK').value = '1'; $('pN').value = ''; $('pData').value = hojeISO(); carregar(); }
+};
+
+/* ---------- resumo: parcelas comprometidas ---------- */
+function cardFuturo(d) {
+  const f = (d.futuro || []).slice(0, 6); if (!f.length) return '';
+  let h = '<div class="card"><h2>Já comprometido nos próximos meses (parcelas)</h2>';
+  f.forEach(x => { h += '<div class="lin"><span>' + esc(nomeMes(x.m)) + '</span><b>' + brl(x.v) + '</b></div>'; });
+  return h + '</div>';
 }
 
 /* ---------- resumo: contas a pagar ---------- */
@@ -749,7 +823,7 @@ function renderResumo() {
   const d = S.dados; const box = $('resumo');
   if (!d || d.mes !== mes) { box.innerHTML = '<div class="card mut">' + (navigator.onLine ? 'Carregando…' : 'Sem dados guardados deste mês.') + '</div>'; return; }
   const m = d.metas, meta = m.total || 0;
-  let h = cardSaldo(d) + cardContas(d);
+  let h = cardSaldo(d) + cardContas(d) + cardFuturo(d);
   h += '<div class="card"><h2>Total do mês</h2><div class="big">' + brl(d.fixo + d.variavel) + '</div><div class="mut">Fixos ' + brl(d.fixo) + ' · Variáveis ' + brl(d.variavel) + '</div></div>';
   h += '<div class="card"><h2>Gastos variáveis</h2><div class="big">' + brl(d.variavel) + (meta > 0 ? ' <span class="mut" style="font-weight:400">de ' + brl0(meta) + '</span>' : '') + '</div>' +
     (meta > 0 ? barraMeta(d.variavel, meta) : '') +
