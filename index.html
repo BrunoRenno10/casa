@@ -21,7 +21,9 @@ body{background:var(--bg);color:var(--tx);font:16px/1.4 -apple-system,system-ui,
 header{display:flex;justify-content:space-between;align-items:center;margin:4px 0 12px}
 header h1{font-size:22px;margin:0}
 header .who{font-size:13px;color:var(--mut)}
-#gear{background:transparent;border:0;font-size:22px;padding:4px 8px;color:var(--tx)}
+#gear,#eye{background:transparent;border:0;font-size:22px;padding:4px 8px;color:var(--tx)}
+.oculto #v-metas input{-webkit-text-security:disc}
+.lin{display:flex;justify-content:space-between;gap:8px;padding:7px 0;border-top:1px solid var(--bd);font-size:15px}
 .card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:14px;margin-bottom:12px}
 h2{font-size:13px;margin:0 0 8px;color:var(--mut);font-weight:600}
 .big{font-size:28px;font-weight:700;line-height:1.2}
@@ -81,7 +83,7 @@ a{color:var(--mut)}
 <div id="app" class="hide">
 <header>
   <div><h1>Casa</h1><span class="who" id="who"></span></div>
-  <div><span id="status"></span><button id="gear" aria-label="Ajustes">⚙️</button></div>
+  <div><span id="status"></span><button id="eye" aria-label="Ocultar ou mostrar valores">👁️</button><button id="gear" aria-label="Ajustes">⚙️</button></div>
 </header>
 <div id="tip" class="tip hide">Para instalar: toque em <b>Compartilhar</b> (quadrado com seta) e depois em <b>Adicionar à Tela de Início</b>. <a href="#" id="tipx">Fechar</a></div>
 
@@ -170,11 +172,12 @@ const LS = {
   d(k) { try { localStorage.removeItem('casa_' + k); } catch (e) {} }
 };
 const S = { url: LS.g('url'), token: LS.g('tk'), quem: LS.g('quem'), tema: LS.g('tema', 'auto'),
-            fila: LS.g('fila', []), mes: null, dados: null, aba: 'lancar' };
+            fila: LS.g('fila', []), mes: null, dados: null, aba: 'lancar', oculto: LS.g('oculto', false) };
 
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const brl = v => Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-const brl0 = v => Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 });
+const brlReal = v => Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+const brl = v => S.oculto ? 'R$ ••••' : brlReal(v);
+const brl0 = v => S.oculto ? 'R$ ••••' : Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 });
 const p2 = n => ('0' + n).slice(-2);
 const hojeISO = () => { const d = new Date(); return d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()); };
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -235,7 +238,7 @@ async function carregar() {
 function renderTudo() { renderLancar(); if (S.aba === 'resumo') renderResumo(); if (S.aba === 'metas') renderMetas(); setStatus(); }
 
 /* ---------- lançar ---------- */
-function aviso(t, tipo) { const m = $('msg'); m.textContent = t || ''; m.className = tipo || ''; }
+function aviso(t, tipo) { const m = $('msg'); m.textContent = (S.oculto ? String(t || '').replace(/\d[\d.,]*( reais)/g, '••••$1') : (t || '')); m.className = tipo || ''; }
 
 function renderPend() {
   const el = $('pend');
@@ -329,7 +332,7 @@ function renderLancar() {
     const v = document.createElement('b'); v.textContent = brl(x.valor);
     const bt = document.createElement('button'); bt.className = 'x'; bt.textContent = '×'; bt.setAttribute('aria-label', 'Apagar');
     bt.onclick = async () => {
-      if (!confirm('Apagar "' + x.descricao + '" de ' + brl(x.valor) + '?')) return;
+      if (!confirm('Apagar "' + x.descricao + '" de ' + brlReal(x.valor) + '?')) return;
       const r = await api('apagar', { linha: x.linha, valor: x.valor });
       if (r.rede) { aviso('Apagar precisa de internet.', 'erro'); return; }
       aviso(r.ok ? r.msg : r.erro, r.ok ? 'ok' : 'erro'); carregar();
@@ -379,7 +382,7 @@ function graficoLinha(d) {
   const X = i => x0 + (x1 - x0) * (i / (d.diasMes - 1 || 1)), Y = v => y1 - (y1 - y0) * (v / max);
   const pts = arr => arr.map((v, i) => X(i).toFixed(1) + ',' + Y(v).toFixed(1)).join(' ');
   let s = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" role="img" aria-label="Gasto variável acumulado no mês">';
-  [0, .5, 1].forEach(f => { const v = max * f; s += '<line x1="' + x0 + '" x2="' + x1 + '" y1="' + Y(v) + '" y2="' + Y(v) + '" stroke="var(--bd)"/><text x="2" y="' + (Y(v) + 3) + '">' + (v >= 1000 ? (v / 1000).toFixed(1).replace('.0', '') + ' mil' : Math.round(v)) + '</text>'; });
+  [0, .5, 1].forEach(f => { const v = max * f; s += '<line x1="' + x0 + '" x2="' + x1 + '" y1="' + Y(v) + '" y2="' + Y(v) + '" stroke="var(--bd)"/><text x="2" y="' + (Y(v) + 3) + '">' + (S.oculto ? '' : (v >= 1000 ? (v / 1000).toFixed(1).replace('.0', '') + ' mil' : Math.round(v))) + '</text>'; });
   if (ant.length > 1) s += '<polyline fill="none" stroke="var(--c6)" stroke-width="1.5" opacity=".8" points="' + pts(ant.slice(0, d.diasMes)) + '"/>';
   if (meta > 0) s += '<line x1="' + x0 + '" x2="' + x1 + '" y1="' + Y(meta) + '" y2="' + Y(meta) + '" stroke="var(--c2)" stroke-width="1.5" stroke-dasharray="5 4"/><text x="' + (x1 - 72) + '" y="' + (Y(meta) - 4) + '">meta ' + esc(brl0(meta)) + '</text>';
   if (proj !== null && d.dia < d.diasMes) s += '<polyline fill="none" stroke="var(--c1)" stroke-width="2" stroke-dasharray="2 4" points="' + X(d.dia - 1).toFixed(1) + ',' + Y(d.variavel).toFixed(1) + ' ' + X(d.diasMes - 1).toFixed(1) + ',' + Y(proj).toFixed(1) + '"/>';
@@ -432,7 +435,12 @@ function renderResumo() {
   const m = d.metas, meta = m.total || 0;
   let h = '<div class="card"><h2>Gastos variáveis</h2><div class="big">' + brl(d.variavel) + (meta > 0 ? ' <span class="mut" style="font-weight:400">de ' + brl0(meta) + '</span>' : '') + '</div>' +
     (meta > 0 ? barraMeta(d.variavel, meta) : '') +
-    '<div class="mut">Fixos: ' + brl(d.fixo) + ' · Total: ' + brl(d.fixo + d.variavel) + '</div></div>';
+    '<div class="mut">Total do mês (fixos + variáveis): ' + brl(d.fixo + d.variavel) + '</div></div>';
+  const fixos = Object.keys(d.cats).filter(n => d.cats[n].t === 'Fixo').map(n => ({ n: n, v: d.cats[n].v })).sort((a, b) => b.v - a.v);
+  h += '<div class="card"><h2>Gastos fixos</h2><div class="big">' + brl(d.fixo) + '</div>';
+  if (fixos.length) fixos.forEach(f => { h += '<div class="lin"><span>' + esc(f.n) + '</span><b>' + brl(f.v) + '</b></div>'; });
+  else h += '<div class="mut" style="margin-top:6px">Nenhum gasto fixo lançado neste mês ainda. Para lançar, diga por exemplo: "1600 de aluguel no pix".</div>';
+  h += '</div>';
   h += '<div class="card"><h2>Insights</h2>';
   const ins = insights(d);
   if (!ins.length) h += '<div class="mut">Sem alertas por enquanto. Quanto mais lançamentos, mais úteis ficam.</div>';
@@ -493,6 +501,10 @@ $('mSalvar').onclick = async () => {
   $('mMsg').textContent = r.ok ? 'Metas salvas.' : r.erro; if (r.ok) carregar();
 };
 
+/* ---------- ocultar valores ---------- */
+function aplicaOculto() { document.body.classList.toggle('oculto', !!S.oculto); $('eye').textContent = S.oculto ? '🙈' : '👁️'; }
+$('eye').onclick = () => { S.oculto = !S.oculto; LS.s('oculto', S.oculto); aplicaOculto(); aviso(''); renderTudo(); if (S.aba === 'metas') renderMetas(); };
+
 /* ---------- ajustes e entrada ---------- */
 document.querySelectorAll('#temas button').forEach(b => b.onclick = () => { S.tema = b.dataset.tema; LS.s('tema', S.tema); aplicaTema(); });
 $('aSalvar').onclick = () => { const n = $('aNome').value.trim(); if (!n) return; S.quem = n; LS.s('quem', n); $('who').textContent = n; $('aMsg').textContent = 'Nome salvo.'; };
@@ -517,7 +529,7 @@ $('sOk').onclick = async () => {
 
 function iniciar() {
   $('v-setup').classList.add('hide'); $('app').classList.remove('hide');
-  $('who').textContent = S.quem; aplicaTema(); renderPend(); ir('lancar');
+  $('who').textContent = S.quem; aplicaTema(); aplicaOculto(); renderPend(); ir('lancar');
   S.dados = LS.g('cache_' + hojeISO().slice(0, 7)); renderTudo();
   flush().then(() => carregar());
   const ios = /iphone|ipad/i.test(navigator.userAgent), standalone = window.navigator.standalone || matchMedia('(display-mode: standalone)').matches;
