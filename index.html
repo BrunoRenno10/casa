@@ -109,7 +109,6 @@ a{color:var(--mut)}
     <div id="msg"></div>
     <div id="pend" class="pend hide"></div>
   </div>
-  <div class="card" id="miniMeta"></div>
   <div class="card">
     <h2>Últimos lançamentos</h2>
     <div id="lista"><span class="mut">Carregando…</span></div>
@@ -365,15 +364,6 @@ function barraMeta(gasto, meta) {
 
 function renderLancar() {
   const d = S.dados;
-  const mm = $('miniMeta');
-  if (d && d.mes === hojeISO().slice(0, 7)) {
-    const meta = d.metas.total;
-    mm.innerHTML = '<h2>Variável de ' + esc(MESES[Number(d.mes.slice(5)) - 1]) + '</h2><div class="big">' + brl(d.variavel) +
-      (meta > 0 ? ' <span class="mut" style="font-weight:400">de ' + brl0(meta) + '</span>' : '') + '</div>' +
-      (meta > 0 ? barraMeta(d.variavel, meta) : '<div class="mut">Defina sua meta na aba Metas.</div>') +
-      '<div class="mut" style="margin-top:4px">Fixos ' + brl(d.fixo) + ' · <b>Total do mês ' + brl(d.fixo + d.variavel) + '</b></div>';
-  } else mm.innerHTML = '<h2>Variável do mês</h2><div class="mut">—</div>';
-
   renderReceitas();
   const ult = (d && d.ultimos) || LS.g('cache_ult', []) || [];
   const L = $('lista'); L.textContent = '';

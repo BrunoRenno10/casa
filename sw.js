@@ -1,5 +1,5 @@
 // Guarda o app no celular para abrir sem internet. Atualiza sozinho quando há internet.
-const V = 'casa-v6';
+const V = 'casa-v7';
 const ARQ = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
