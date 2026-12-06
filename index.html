@@ -61,7 +61,11 @@ nav button.on{color:var(--ac);font-weight:700}
 .mes{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;font-weight:600}
 .mes button{padding:6px 14px}
 .metaRow{display:flex;align-items:center;gap:10px;margin-bottom:8px} .metaRow label{flex:1;font-size:15px} .metaRow input{width:120px;text-align:right}
-.hide{display:none}
+.hide{display:none!important}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:20;display:flex;align-items:flex-end;justify-content:center}
+.sheet{background:var(--card);width:100%;max-width:560px;max-height:92vh;overflow:auto;border-radius:18px 18px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom))}
+.sheet label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
+.ed{background:transparent;color:var(--mut);padding:2px 8px;font-size:18px;line-height:1}
 a{color:var(--mut)}
 .tip{background:var(--okbg);border-radius:10px;padding:10px;font-size:14px;margin-bottom:12px}
 </style>
@@ -155,6 +159,21 @@ a{color:var(--mut)}
   </div>
   <p class="mut" style="text-align:center">Casa · versão 1</p>
 </section>
+
+<div id="edit" class="modal hide">
+  <div class="sheet">
+    <h2 style="font-size:17px;color:var(--tx)">Editar lançamento</h2>
+    <label for="eData">Data</label><input id="eData" type="date">
+    <label for="eDesc">Descrição</label><input id="eDesc" autocomplete="off">
+    <label for="eValor">Valor (R$)</label><input id="eValor" inputmode="decimal" autocomplete="off">
+    <label for="eCat">Categoria</label><select id="eCat"></select>
+    <label for="ePag">Pagamento</label>
+    <select id="ePag"><option>Crédito</option><option>Débito</option><option>Pix</option><option>Dinheiro</option><option>Não informado</option></select>
+    <label for="eQuem">Quem lançou</label><input id="eQuem" autocomplete="off">
+    <div class="row" style="margin-top:14px"><button class="sec" id="eCancel" style="flex:1;padding:12px">Cancelar</button><button id="eSalvar" style="flex:1">Salvar</button></div>
+    <div id="eMsg" class="mut" style="margin-top:8px;min-height:18px"></div>
+  </div>
+</div>
 
 <nav>
   <button data-aba="lancar" class="on"><span>✏️</span>Lançar</button>
@@ -331,6 +350,9 @@ function renderLancar() {
     esq.append(t, s);
     const dir = document.createElement('div'); dir.style.textAlign = 'right';
     const v = document.createElement('b'); v.textContent = brl(x.valor);
+    const ed = document.createElement('button'); ed.className = 'ed'; ed.textContent = '✏️'; ed.setAttribute('aria-label', 'Editar');
+    ed.onclick = () => abrirEditor(x);
+    esq.onclick = () => abrirEditor(x);
     const bt = document.createElement('button'); bt.className = 'x'; bt.textContent = '×'; bt.setAttribute('aria-label', 'Apagar');
     bt.onclick = async () => {
       if (!confirm('Apagar "' + x.descricao + '" de ' + brlReal(x.valor) + '?')) return;
@@ -338,9 +360,39 @@ function renderLancar() {
       if (r.rede) { aviso('Apagar precisa de internet.', 'erro'); return; }
       aviso(r.ok ? r.msg : r.erro, r.ok ? 'ok' : 'erro'); carregar();
     };
-    dir.append(v, bt); it.append(esq, dir); L.appendChild(it);
+    dir.append(v, ed, bt); it.append(esq, dir); L.appendChild(it);
   });
 }
+
+/* ---------- editar lançamento ---------- */
+let editando = null;
+function abrirEditor(x) {
+  editando = x;
+  const cats = ((S.dados && S.dados.categorias) || []).slice();
+  if (!cats.some(c => c.n === x.categoria)) cats.push({ n: x.categoria, t: x.tipo || '' });
+  const sel = $('eCat'); sel.textContent = '';
+  cats.forEach(c => { const o = document.createElement('option'); o.value = c.n; o.textContent = c.n + (c.t ? ' (' + c.t.toLowerCase() + ')' : ''); sel.appendChild(o); });
+  sel.value = x.categoria;
+  $('eData').value = x.data; $('eDesc').value = x.descricao; $('eValor').value = String(x.valor).replace('.', ',');
+  $('ePag').value = ['Crédito', 'Débito', 'Pix', 'Dinheiro', 'Não informado'].indexOf(x.pagamento) >= 0 ? x.pagamento : 'Não informado';
+  $('eQuem').value = x.quem || S.quem || ''; $('eMsg').textContent = '';
+  $('edit').classList.remove('hide');
+}
+$('eCancel').onclick = () => $('edit').classList.add('hide');
+$('edit').onclick = e => { if (e.target === $('edit')) $('edit').classList.add('hide'); };
+$('eSalvar').onclick = async () => {
+  const valor = num($('eValor').value);
+  if (!(valor > 0)) { $('eMsg').textContent = 'Informe um valor maior que zero.'; return; }
+  if (!$('eData').value) { $('eMsg').textContent = 'Informe a data.'; return; }
+  $('eMsg').textContent = 'Salvando…'; $('eSalvar').disabled = true;
+  const r = await api('editar', { linha: editando.linha, valorAntigo: editando.valor, data: $('eData').value, categoria: $('eCat').value,
+    descricao: $('eDesc').value, valor: valor, pagamento: $('ePag').value, quem: $('eQuem').value });
+  $('eSalvar').disabled = false;
+  if (r.rede) { $('eMsg').textContent = 'Editar precisa de internet.'; return; }
+  if (r.senha) { $('edit').classList.add('hide'); mostrarSetup('Senha incorreta. Tente de novo.'); return; }
+  if (!r.ok) { $('eMsg').textContent = r.erro || 'Não consegui salvar.'; return; }
+  $('edit').classList.add('hide'); aviso(r.msg || 'Lançamento atualizado.', 'ok'); carregar();
+};
 
 /* ---------- insights ---------- */
 function insights(d) {
